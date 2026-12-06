@@ -1,6 +1,9 @@
+from __future__ import annotations
+
 import datetime
 from abc import ABC, abstractmethod
 import collections
+from collections.abc import Iterable
 import logging
 import math
 import posixpath
@@ -20,12 +23,36 @@ from .constants import *
 from .sbolerror import SBOLError
 from .sbolerror import SBOLErrorCode
 
+from typing import Generic, TYPE_CHECKING, TypeVar, overload
 
-def sort_version(obj):
+
+if TYPE_CHECKING:
+    from .identified import Identified
+    from .object import SBOLObject
+    from collections.abc import Callable, Iterator
+    from logging import Logger
+    from rdflib.term import Node
+    from typing import Never, TypeAlias
+
+    Bounds: TypeAlias = int | float | str
+    Validator: TypeAlias = Callable[[SBOLObject, object], None]
+    _ReferenceValue: TypeAlias = str | SBOLObject
+    _ReferenceInput: TypeAlias = _ReferenceValue | Iterable[_ReferenceValue] | None
+
+
+_T = TypeVar('_T')
+_Read_co = TypeVar('_Read_co', covariant=True)
+_Write_contra = TypeVar('_Write_contra', contravariant=True)
+_Item_contra = TypeVar('_Item_contra', contravariant=True)
+_Owned = TypeVar('_Owned', bound="SBOLObject")
+_Subtype = TypeVar('_Subtype', bound="SBOLObject")
+
+
+def sort_version(obj: Identified) -> str | None:
     return obj.version
 
 
-class Property(ABC):
+class Property(ABC, Generic[_Read_co, _Write_contra, _Item_contra]):
     """Member properties of all SBOL objects are defined
     using a Property object.
 
@@ -35,7 +62,7 @@ class Property(ABC):
     """
 
     @staticmethod
-    def valid_lower_bound(x: Union[int, float, str]) -> str:
+    def valid_lower_bound(x: Bounds) -> str:
         """Validate the lower bound. Allow numeric strings, ints,
         and floats.
         """
@@ -49,7 +76,7 @@ class Property(ABC):
             raise ValueError('Lower bound must be numeric')
 
     @staticmethod
-    def valid_upper_bound(x: Union[int, float, str]) -> str:
+    def valid_upper_bound(x: Bounds) -> str:
         """Validate the upper bound. Allow numeric strings, ints,
         floats, and '*' (to represent infinity).
         """
@@ -63,8 +90,15 @@ class Property(ABC):
             raise ValueError('Upper bound must be numeric or \'*\'')
         return x
 
-    def __init__(self, property_owner, type_uri, lower_bound, upper_bound,
-                 validation_rules, initial_value=None):
+    def __init__(
+        self,
+        property_owner: SBOLObject | None,
+        type_uri: str,
+        lower_bound: Bounds,
+        upper_bound: Bounds,
+        validation_rules: Iterable[Validator] | None,
+        initial_value: object = None,
+    ) -> None:
         """Construct a Property.
 
         :param property_owner: All Property objects must have a pointer back
@@ -109,7 +143,7 @@ class Property(ABC):
             self.value = initial_value
 
     @property
-    def logger(self):
+    def logger(self) -> Logger:
         logger = logging.getLogger('sbol2')
         if not logger.hasHandlers():
             # If there are no handlers, nobody has initialized
@@ -118,21 +152,21 @@ class Property(ABC):
             logging.basicConfig()
         return logger
 
-    def getTypeURI(self):
+    def getTypeURI(self) -> str:
         """
 
         :return: URI representing the predicate.
         """
         return self._rdf_type
 
-    def getOwner(self):
+    def getOwner(self) -> SBOLObject | None:
         """
 
         :return: The owner of this Property.
         """
         return self._sbol_owner
 
-    def getRawValue(self):
+    def getRawValue(self) -> list[Node] | Node | None:
         if self._rdf_type not in self._sbol_owner.properties:
             return None
         properties = self._sbol_owner.properties[self._rdf_type]
@@ -146,24 +180,24 @@ class Property(ABC):
         return properties
 
     @property
-    def value(self):
+    def value(self) -> _Read_co:
         raise NotImplementedError("getter is only implemented by subclasses")
 
     @value.setter
-    def value(self, new_value):
+    def value(self, new_value: _Write_contra) -> None:
         self.set(new_value)
 
     @abstractmethod
-    def set(self, new_value):
+    def set(self, new_value: _Write_contra) -> None:
         raise NotImplementedError("set() is only implemented by subclasses")
 
     @abstractmethod
-    def add(self, new_value):
+    def add(self, new_value: _Item_contra) -> None:
         """Appends the new value to a list of values,
         for properties that allow it."""
         raise NotImplementedError("add() is only implemented by subclasses")
 
-    def remove(self, index):
+    def remove(self, index: int) -> object:
         """Remove a property value. By default, we assume this is a literal
         located at index 0.
         """
@@ -180,12 +214,12 @@ class Property(ABC):
         else:
             self.logger.error("Unable to update property: SBOL owner not set.")
 
-    def clear(self):
+    def clear(self) -> None:
         """Clear all property values."""
         properties = self._sbol_owner.properties[self._rdf_type]
         properties.clear()
 
-    def write(self):
+    def write(self) -> None:
         """Write property values."""
         subject = self._sbol_owner.identity.get()
         predicate = self._rdf_type
@@ -194,27 +228,27 @@ class Property(ABC):
         print('Predicate: ' + predicate)
         print('Object: ' + obj)
 
-    def find(self, query):
+    def find(self, query: str) -> object:
         """Check if a value in this property matches the query."""
         msg = '{}.find() not yet implemented for query {} of type {}'
         msg = msg.format(type(self).__name__, query, type(query))
         raise NotImplementedError(msg)
 
-    def getLowerBound(self):
+    def getLowerBound(self) -> str:
         return self._lowerBound
 
     @property
-    def lower_bound(self):
+    def lower_bound(self) -> int:
         """Return the lower bound of the property as an integer.
 
         """
         return int(self._lowerBound)
 
-    def getUpperBound(self):
+    def getUpperBound(self) -> str:
         return self._upperBound
 
     @property
-    def upper_bound(self):
+    def upper_bound(self) -> int | float:
         """Return the upper bound of the property as a number.  If the upper
         bound is '*', this value is math.inf. Otherwise the upper
         bound is converted to an integer and returned.
@@ -224,11 +258,11 @@ class Property(ABC):
             return math.inf
         return int(self._upperBound)
 
-    def validate(self, arg):
+    def validate(self, arg: object) -> None:
         for validation_rule in self._validation_rules:
             validation_rule(self._sbol_owner, arg)
 
-    def __contains__(self, item):
+    def __contains__(self, item: object) -> bool | None:
         try:
             obj = self.find(item)
         except SBOLError as err:
@@ -242,7 +276,7 @@ class Property(ABC):
     def _isHidden(self):
         return self._rdf_type in self._sbol_owner._hidden_properties
 
-    def __len__(self):
+    def __len__(self) -> int:
         if self._rdf_type not in self._sbol_owner.properties:
             return 0
         else:
@@ -256,7 +290,7 @@ class Property(ABC):
             return str(self._sbol_owner.properties[self._rdf_type])
 
     @staticmethod
-    def guess_args(validators, initial_value):
+    def guess_args(validators: object, initial_value: object) -> tuple[Iterable[Validator] | None, object]:
         """In pysbol there are 4 constructors for each Property. We have
         to figure out which constructor the user intended to call based on
         the arguments. The signatures are:
@@ -293,10 +327,17 @@ class Property(ABC):
         return None, validators
 
 
-class URIProperty(Property):
+class URIProperty(Property[str | list[str] | None, str | Iterable[str] | None, str]):
 
-    def __init__(self, property_owner, type_uri, lower_bound, upper_bound,
-                 validation_rules, initial_value=None):
+    def __init__(
+        self,
+        property_owner: SBOLObject | None,
+        type_uri: str,
+        lower_bound: Bounds,
+        upper_bound: Bounds,
+        validation_rules: Iterable[Validator] | None,
+        initial_value: str | Iterable[str] | None = None,
+    ) -> None:
         super().__init__(property_owner, type_uri, lower_bound, upper_bound,
                          validation_rules)
         if self._rdf_type not in self._sbol_owner.properties:
@@ -306,13 +347,13 @@ class URIProperty(Property):
             self.value = initial_value
 
     @property
-    def value(self):
+    def value(self) -> str | list[str] | None:
         if self._upperBound == '1':
             return self.getSinglePropertyValue()
         else:
             return self.getPropertyValueList()
 
-    def getSinglePropertyValue(self):
+    def getSinglePropertyValue(self) -> str | None:
         if self._rdf_type not in self._sbol_owner.properties:
             return None
         properties = self._sbol_owner.properties[self._rdf_type]
@@ -320,24 +361,24 @@ class URIProperty(Property):
             return None
         return self.convert_to_user(properties[-1])
 
-    def getPropertyValueList(self):
+    def getPropertyValueList(self) -> list[str]:
         if self._rdf_type not in self._sbol_owner.properties:
             return []
         store = self._sbol_owner.properties[self._rdf_type]
         return [self.convert_to_user(x) for x in store]
 
     @value.setter
-    def value(self, new_value):
+    def value(self, new_value: str | Iterable[str] | None) -> None:
         self.set(new_value)
 
-    def set(self, new_value):
+    def set(self, new_value: str | Iterable[str] | None) -> None:
         self.validate(new_value)
         if self.getUpperBound() == '1':
             self.setSinglePropertyValue(new_value)
         else:
             self.setPropertyValueList(new_value)
 
-    def setSinglePropertyValue(self, new_value):
+    def setSinglePropertyValue(self, new_value: str | None) -> None:
         new_value = self.convert_from_user(new_value)
         # clear out any old value
         self._sbol_owner.properties[self._rdf_type].clear()
@@ -346,7 +387,7 @@ class URIProperty(Property):
             return
         self._sbol_owner.properties[self._rdf_type].append(new_value)
 
-    def setPropertyValueList(self, value):
+    def setPropertyValueList(self, value: str | Iterable[str] | None) -> None:
         if value is None:
             self._sbol_owner.properties[self._rdf_type] = []
             return
@@ -360,19 +401,19 @@ class URIProperty(Property):
         msg = 'Cannot set URIProperty to value {} of type {}'
         raise TypeError(msg.format(value, type(value).__name__))
 
-    def add(self, new_value):
+    def add(self, new_value: str) -> None:
         # Note: this is only called internally. This method is not
         # accessible from outside the library via the public API.
         self.value += [new_value]
 
-    def convert_to_user(self, value):
+    def convert_to_user(self, value: URIRef | None) -> str | None:
         result = str(value)
         if result == '':
             # special case, empty strings are equivalent to None
             return None
         return result
 
-    def convert_from_user(self, value):
+    def convert_from_user(self, value: str | None) -> URIRef | None:
         # None is ok iff upper bound is 1 and lower bound is 0.
         # If upper bound > 1, attribute is a list and None is not a valid list
         # If lower bound > 0, attribute must have a value, so None is unacceptable
@@ -384,10 +425,17 @@ class URIProperty(Property):
         return URIRef(value)
 
 
-class LiteralProperty(Property):
+class LiteralProperty(Property[_T | list[_T] | None, _T | Iterable[_T] | None, _T]):
 
-    def __init__(self, property_owner, type_uri, lower_bound, upper_bound,
-                 validation_rules=None, initial_value=None):
+    def __init__(
+        self,
+        property_owner: SBOLObject | None,
+        type_uri: str,
+        lower_bound: Bounds,
+        upper_bound: Bounds,
+        validation_rules: Iterable[Validator] | None = None,
+        initial_value: object = None,
+    ) -> None:
         validation_rules, initial_value = Property.guess_args(validation_rules,
                                                               initial_value)
         super().__init__(property_owner, type_uri, lower_bound, upper_bound,
@@ -398,34 +446,34 @@ class LiteralProperty(Property):
             self.value = initial_value
 
     @property
-    def value(self):
+    def value(self) -> _T | list[_T] | None:
         if self._upperBound == '1':
             return self.getSinglePropertyValue()
         else:
             return self.getPropertyValueList()
 
-    def getSinglePropertyValue(self):
+    def getSinglePropertyValue(self) -> _T | None:
         properties = self._sbol_owner.properties[self._rdf_type]
         if len(properties) == 0:
             return None
         # Just return the object by itself (not a list)
         return self.convert_to_user(properties[0])
 
-    def getPropertyValueList(self):
+    def getPropertyValueList(self) -> list[_T]:
         properties = self._sbol_owner.properties[self._rdf_type]
         return [self.convert_to_user(v) for v in properties]
 
     @value.setter
-    def value(self, new_value):
+    def value(self, new_value: _T | Iterable[_T] | None) -> None:
         self.set(new_value)
 
-    def set(self, new_value):
+    def set(self, new_value: _T | Iterable[_T] | None) -> None:
         if self.getUpperBound() == '1':
             self.setSinglePropertyValue(new_value)
         else:
             self.setPropertyValueList(new_value)
 
-    def setSinglePropertyValue(self, new_value):
+    def setSinglePropertyValue(self, new_value: _T | None) -> None:
         new_value = self.convert_from_user(new_value)
         # clear out any old value
         self._sbol_owner.properties[self._rdf_type].clear()
@@ -434,7 +482,7 @@ class LiteralProperty(Property):
             return
         self._sbol_owner.properties[self._rdf_type].append(new_value)
 
-    def setPropertyValueList(self, new_value):
+    def setPropertyValueList(self, new_value: Iterable[_T]) -> None:
         if not isinstance(new_value, collections.abc.Iterable):
             raise TypeError('{} must be an iterable'.format(self.getTypeURI()))
         # Special case. Should we really support this?
@@ -447,7 +495,7 @@ class LiteralProperty(Property):
         # get.
         self._sbol_owner.properties[self._rdf_type] = new_value
 
-    def add(self, new_value):
+    def add(self, new_value: _T) -> None:
         property = self._sbol_owner.properties[self._rdf_type]
         if len(property) >= self.upper_bound:
             msg = 'Property {} has reached the upper bound of {}'
@@ -456,10 +504,10 @@ class LiteralProperty(Property):
         new_value = self.convert_from_user(new_value)
         property.append(new_value)
 
-    def convert_to_user(self, value):
+    def convert_to_user(self, value: Literal) -> _T:
         return str(value)
 
-    def convert_from_user(self, value):
+    def convert_from_user(self, value: _T | None) -> Literal | None:
         # None is ok iff upper bound is 1 and lower bound is 0.
         # If upper bound > 1, attribute is a list and None is not a valid list
         # If lower bound > 0, attribute must have a value, so None is unacceptable
@@ -471,7 +519,7 @@ class LiteralProperty(Property):
         return Literal(value)
 
 
-class IntProperty(LiteralProperty):
+class IntProperty(LiteralProperty[int]):
 
     def convert_to_user(self, value):
         return int(value)
@@ -487,7 +535,7 @@ class IntProperty(LiteralProperty):
         return Literal(value)
 
 
-class FloatProperty(LiteralProperty):
+class FloatProperty(LiteralProperty[float]):
 
     def convert_to_user(self, value: rdflib.Literal) -> float:
         return float(value)
@@ -506,7 +554,7 @@ class FloatProperty(LiteralProperty):
         return Literal(value)
 
 
-class DateTimeProperty(LiteralProperty):
+class DateTimeProperty(LiteralProperty[datetime]):
 
     def convert_to_user(self, value):
         return dateutil.parser.parse(value)
@@ -525,7 +573,7 @@ class DateTimeProperty(LiteralProperty):
         return Literal(value)
 
 
-class TextProperty(LiteralProperty):
+class TextProperty(LiteralProperty[str]):
 
     # In the future, pull the convert_to_user and convert_from_user
     # methods out of LiteralProperty and into TextProperty. Then make
@@ -539,9 +587,19 @@ class TextProperty(LiteralProperty):
         return result
 
 
-class OwnedObject(Property):
-    def __init__(self, property_owner, sbol_uri, builder, lower_bound, upper_bound,
-                 validation_rules=None, first_object=None):
+class OwnedObject(Property[str | list[str] | None, _Owned | Iterable[_Owned] | None, _Owned]):
+    builder: type[_Owned]
+
+    def __init__(
+        self,
+        property_owner: SBOLObject | None,
+        sbol_uri: str,
+        builder: type[_Owned],
+        lower_bound: Bounds,
+        upper_bound: Bounds,
+        validation_rules: Iterable[Validator] | None = None,
+        first_object: _Owned | None = None,
+    ) -> None:
         """Initialize a container and optionally put the first object in it.
         If validation rules are specified, they will be checked upon initialization.
 
@@ -566,7 +624,12 @@ class OwnedObject(Property):
             if first_object is not None:
                 self._sbol_owner.owned_objects[self._rdf_type].append(first_object)
 
-    def create(self, uri, builder=None):
+
+    @overload
+    def create(self, uri: str, builder: None = ...) -> _Owned: ...
+    @overload
+    def create(self, uri: str, builder: type[_Subtype]) -> _Subtype: ...
+    def create(self, uri: str, builder: type[SBOLObject] | None = None) -> SBOLObject:
         """Creates an instance appropriate for this owned object collection.
 
         uri - the name of the object
@@ -590,7 +653,7 @@ class OwnedObject(Property):
         self.add(obj)
         return obj
 
-    def add(self, sbol_obj):
+    def add(self, sbol_obj: _Owned) -> None:
         if self._sbol_owner is None:
             # Just silently do nothing?
             return
@@ -634,7 +697,7 @@ class OwnedObject(Property):
         # Run validation rules
         self.validate(sbol_obj)
 
-    def __getitem__(self, id):
+    def __getitem__(self, id: str | int) -> _Owned:
         if type(id) is int:
             return self.get_int(id)
         if isinstance(id, str):
@@ -643,7 +706,10 @@ class OwnedObject(Property):
         errmsg = 'id must be str or int, got {!r}'.format(type(id))
         raise TypeError(errmsg)
 
-    def get_int(self, id):
+    def __iter__(self) -> Iterator[_Owned]:
+        return iter(self._sbol_owner.owned_objects[self._rdf_type])
+
+    def get_int(self, id: int) -> _Owned:
         object_store = self._sbol_owner.owned_objects[self._rdf_type]
         if id >= len(object_store):
             # Note: for loops expect an IndexError to be
@@ -651,7 +717,7 @@ class OwnedObject(Property):
             raise IndexError
         return object_store[id]
 
-    def find(self, query):
+    def find(self, query: str) -> _Owned | bool:
         if isinstance(query, str):
             try:
                 return self.get_uri(rdflib.URIRef(query))
@@ -663,7 +729,7 @@ class OwnedObject(Property):
         errmsg = errmsg.format(query, type(query).__name__)
         raise TypeError(errmsg)
 
-    def get_uri(self, id):
+    def get_uri(self, id: str) -> _Owned:
         id = str(id)
         if Config.getOption(ConfigOptions.VERBOSE.value) is True:
             print('SBOL compliant URIs are set to ' +
@@ -703,7 +769,7 @@ class OwnedObject(Property):
                 msg = 'Object {} not found'.format(id)
                 raise SBOLError(SBOLErrorCode.NOT_FOUND_ERROR, msg)
 
-    def find_persistent_identity(self, search_uri):
+    def find_persistent_identity(self, search_uri: str) -> _Owned | None:
         if not Config.getOption(ConfigOptions.SBOL_COMPLIANT_URIS):
             # Must be using compliant URIs to search by persistent identity
             return None
@@ -722,8 +788,14 @@ class OwnedObject(Property):
                     found_version = obj_version
         return found_object
 
-    def find_resource(self, uri, resource_namespaces, object_store,
-                      parent_obj, typedURI=False):
+    def find_resource(
+        self,
+        uri: str,
+        resource_namespaces: Iterable[str],
+        object_store: Iterable[_Owned],
+        parent_obj: SBOLObject,
+        typedURI: bool = False,
+    ) -> _Owned | None:
         persistentIdentity = ''
         for ns in resource_namespaces:
             # Assume the parent object is TopLevel and form the compliant URI
@@ -766,7 +838,12 @@ class OwnedObject(Property):
                 if string_equal(obj.identity, compliant_uri):
                     return obj
 
-    def get(self, uri=''):
+
+    @overload
+    def get(self, uri: str | int) -> _Owned: ...
+    @overload
+    def get(self) -> _Owned | None: ...
+    def get(self, uri: str | int = '') -> _Owned | None:
         # TODO: orig getter contains a size check when uri is a constant string
         if uri == '':
             object_store = self._sbol_owner.owned_objects[self._rdf_type]
@@ -777,7 +854,7 @@ class OwnedObject(Property):
         else:
             return self.__getitem__(uri)
 
-    def __setitem__(self, rdf_type, sbol_obj):
+    def __setitem__(self, rdf_type: str, sbol_obj: _Owned) -> None:
         # NOTE: custom implementation. Not sure where this is defined
         # in the original code.
         if self._sbol_owner.is_top_level():
@@ -805,10 +882,10 @@ class OwnedObject(Property):
         # Run validation rules
         self.validate(sbol_obj)
 
-    def convert_to_user(self, value):
+    def convert_to_user(self, value: object) -> str:
         return str(value)
 
-    def getSinglePropertyValue(self):
+    def getSinglePropertyValue(self) -> str | None:
         if self._rdf_type not in self._sbol_owner.properties:
             return None
         properties = self._sbol_owner.properties[self._rdf_type]
@@ -816,25 +893,25 @@ class OwnedObject(Property):
             return None
         return self.convert_to_user(properties[-1])
 
-    def getPropertyValueList(self):
+    def getPropertyValueList(self) -> list[str]:
         if self._rdf_type not in self._sbol_owner.properties:
             return []
         store = self._sbol_owner.properties[self._rdf_type]
         return [self.convert_to_user(x) for x in store]
 
     @property
-    def value(self):
+    def value(self) -> str | list[str] | None:
         if self._upperBound == '1':
             return self.getSinglePropertyValue()
         else:
             return self.getPropertyValueList()
 
     @value.setter
-    def value(self, new_value):
+    def value(self, new_value: _Owned | Iterable[_Owned] | None) -> None:
         if new_value is not None:
             self.set(new_value)
 
-    def set(self, new_value):
+    def set(self, new_value: _Owned | Iterable[_Owned] | None) -> None:
         if self._sbol_owner is None:
             # Not sure we should raise this, but I'm guessing it would
             # be good to know.
@@ -846,7 +923,7 @@ class OwnedObject(Property):
         else:
             self.setPropertyValueList(new_value)
 
-    def setSinglePropertyValue(self, new_value):
+    def setSinglePropertyValue(self, new_value: _Owned | None) -> None:
         # Clear out the previous value, then add the new value
         #
         # TODO: This can leave the attribute empty if `add` fails.
@@ -859,7 +936,7 @@ class OwnedObject(Property):
         self._sbol_owner.owned_objects[self._rdf_type].clear()
         self.add(new_value)
 
-    def setPropertyValueList(self, new_value):
+    def setPropertyValueList(self, new_value: Iterable[_Owned]) -> None:
         # Clear out the previous value, then add the new value
         #
         # TODO: This can leave the attribute empty if `add` fails.
@@ -868,7 +945,7 @@ class OwnedObject(Property):
         for nv in new_value:
             self.add(nv)
 
-    def remove(self, identifier):
+    def remove(self, identifier: str | int) -> _Owned | None:
         """id can be either an integer index or a string URI"""
         if type(identifier) is int:
             return self.removeOwnedObject_int(identifier)
@@ -880,7 +957,7 @@ class OwnedObject(Property):
                                                type(identifier).__name__)
             raise TypeError(msg)
 
-    def removeOwnedObject_int(self, index):
+    def removeOwnedObject_int(self, index: int) -> _Owned:
         if self._sbol_owner is not None:
             if self._rdf_type in self._sbol_owner.owned_objects:
                 object_store = self._sbol_owner.owned_objects[self._rdf_type]
@@ -898,7 +975,7 @@ class OwnedObject(Property):
             raise Exception('This property is not defined in '
                             'the parent object')
 
-    def removeOwnedObject_str(self, uri):
+    def removeOwnedObject_str(self, uri: str) -> _Owned | None:
         if not self._sbol_owner:
             return
         obj = self.find(uri)
@@ -911,7 +988,7 @@ class OwnedObject(Property):
         self.validate(None)
         return obj
 
-    def clear(self):
+    def clear(self) -> None:
         if self._sbol_owner is not None:
             if self._rdf_type in self._sbol_owner.owned_objects:
                 object_store = self._sbol_owner.owned_objects[self._rdf_type]
@@ -920,7 +997,7 @@ class OwnedObject(Property):
                         obj.doc.SBOLObjects.remove(obj.identity)
                 object_store.clear()
 
-    def __len__(self):
+    def __len__(self) -> int:
         if self._rdf_type not in self._sbol_owner.owned_objects:
             return 0
         else:
@@ -929,9 +1006,18 @@ class OwnedObject(Property):
 
 
 class ReferencedObject(URIProperty):
-    def __init__(self, property_owner, type_uri, reference_type_uri,
-                 lower_bound, upper_bound, validation_rules,
-                 initial_value=None):
+    reference_type_uri: str
+
+    def __init__(
+        self,
+        property_owner: SBOLObject | None,
+        type_uri: str,
+        reference_type_uri: str,
+        lower_bound: Bounds,
+        upper_bound: Bounds,
+        validation_rules: Iterable[Validator] | None,
+        initial_value: _ReferenceInput = None,
+    ) -> None:
         super().__init__(property_owner, type_uri, lower_bound, upper_bound,
                          validation_rules, initial_value)
         self.reference_type_uri = reference_type_uri
@@ -939,14 +1025,14 @@ class ReferencedObject(URIProperty):
             property_store = []
             self._sbol_owner.properties[type_uri] = property_store
 
-    def get(self, item):
+    def get(self, item: int) -> URIRef:
         """Return reference object at this index.
         :param item (int) the index
         """
         reference_store = self._sbol_owner.properties[self._rdf_type]
         return reference_store[item]
 
-    def set(self, new_value):
+    def set(self, new_value: _ReferenceInput) -> None:
         if self._sbol_owner is None:
             # Not sure we should raise this, but I'm guessing it would
             # be good to know.
@@ -971,13 +1057,13 @@ class ReferencedObject(URIProperty):
         errmsg = 'Cannot convert {} of type {} to a referenced object'
         raise TypeError(errmsg.format(obj, type(obj)))
 
-    def setSinglePropertyValue(self, new_value):
+    def setSinglePropertyValue(self, new_value: _ReferenceValue | None) -> None:
         if new_value is None or new_value == '':
             self._sbol_owner.properties[self._rdf_type] = []
             return
         self._sbol_owner.properties[self._rdf_type] = [self._to_uri(new_value)]
 
-    def setPropertyValueList(self, new_value):
+    def setPropertyValueList(self, new_value: _ReferenceInput) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
         if new_value is None:
             self._sbol_owner.properties[self._rdf_type] = []
             return
@@ -993,7 +1079,7 @@ class ReferencedObject(URIProperty):
             new_value = list([self._to_uri(x) for x in new_value])
         self._sbol_owner.properties[self._rdf_type] = new_value
 
-    def add(self, uri):
+    def add(self, uri: _ReferenceValue) -> None:  # pyright: ignore[reportIncompatibleMethodOverride]
         # Does anyone call this method? If so, it needs to be properly
         # implemented.
         raise Exception('Should ReferencedObject.add be deprecated?')
@@ -1004,7 +1090,7 @@ class ReferencedObject(URIProperty):
             # the original code is not doing anything in this case.
             print('Unable to set item. SBOL owner was None.')
 
-    def addReference(self, uri):
+    def addReference(self, uri: _ReferenceValue) -> None:
         # Does anyone call this method? If so, it needs to be properly
         # implemented.
         raise Exception('Should ReferencedObject.addReference be deprecated?')
@@ -1023,7 +1109,7 @@ class ReferencedObject(URIProperty):
         return rdflib.URIRef(thing)
 
     @property
-    def value(self):
+    def value(self) -> str | list[str] | None:
         raw_value = self.getRawValue()
         if raw_value is None:
             return None
@@ -1034,5 +1120,5 @@ class ReferencedObject(URIProperty):
             return [self.convert_to_user(rval) for rval in raw_value]
 
     @value.setter
-    def value(self, new_value):
+    def value(self, new_value: _ReferenceInput) -> None:
         self.set(new_value)

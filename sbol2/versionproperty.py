@@ -1,18 +1,26 @@
+from __future__ import annotations
+
 from .property import LiteralProperty
 import packaging.version as pv
 import rdflib
 
+from typing import TYPE_CHECKING
 
-class VersionProperty(LiteralProperty):
 
-    def convert_to_user(self, value):
+if TYPE_CHECKING:
+    from rdflib import Literal
+
+
+class VersionProperty(LiteralProperty[str | None]):
+
+    def convert_to_user(self, value: Literal) -> str | None:
         result = str(value)
         if result == '':
             # special case, empty strings are equivalent to None
             return None
         return result
 
-    def convert_from_user(self, value):
+    def convert_from_user(self, value: str | None) -> Literal | None:
         # Empty string is equivalent to None
         if value == '':
             value = None

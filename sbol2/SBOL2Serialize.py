@@ -22,6 +22,8 @@
 #   LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY
 #   OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF
 #   SUCH DAMAGE.
+from __future__ import annotations
+
 from collections import defaultdict
 from typing import Dict
 
@@ -32,6 +34,29 @@ from lxml.etree import QName
 from rdflib.namespace import RDF
 from rdflib import URIRef, Literal
 
+from typing import TYPE_CHECKING
+
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from rdflib import Graph
+    from rdflib.term import Node
+    from typing import Protocol
+
+    class _QualifiedName(Protocol):
+
+        @property
+        def text(self) -> str:
+            ...
+
+        @property
+        def localname(self) -> str:
+            ...
+
+        @property
+        def namespace(self) -> str | None:
+            ...
+
 rdfNS = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 sbolNS = "http://sbols.org/v2#"
 
@@ -41,7 +66,7 @@ sbolNS = "http://sbols.org/v2#"
 OWNERSHIP_PREDICATES: Dict[URIRef, set] = defaultdict(set)
 
 
-def is_ownership_relation(triple, subject_type):
+def is_ownership_relation(triple: tuple[Node, Node, Node], subject_type: str) -> bool:
     # subject = triple[0]
     predicate = triple[1]
     # object = triple[2]
@@ -50,7 +75,7 @@ def is_ownership_relation(triple, subject_type):
             subject_type in OWNERSHIP_PREDICATES[predicate])
 
 
-def register_ownership_relation(parent_type, predicate):
+def register_ownership_relation(parent_type: str, predicate: str) -> None:
     # Encapsulates and populates the OWNERSHIP_PREDICATES dictionary.
     #
     # :param parent_type: The RDF type of the parent class
@@ -58,12 +83,12 @@ def register_ownership_relation(parent_type, predicate):
     OWNERSHIP_PREDICATES[URIRef(predicate)].add(URIRef(parent_type))
 
 
-def ns_prefix_dict(g):
+def ns_prefix_dict(g: Graph) -> dict[str, str]:
     """Return a dictionary of namespace, uri prefix pairs."""
     return {ns: prefix.toPython() for (ns, prefix) in g.namespaces()}
 
 
-def serialize_sboll2(g):
+def serialize_sboll2(g: Graph) -> bytes:
     prefixes = ns_prefix_dict(g)
     prefixes['rdf'] = rdfNS
     prefixes['sbol'] = sbolNS
@@ -126,7 +151,7 @@ def serialize_sboll2(g):
     return tostring(doc, pretty_print=True)
 
 
-def prefixify(iri, prefixes, create_new):
+def prefixify(iri: str, prefixes: Mapping[str, str], create_new: bool) -> str | _QualifiedName:
     for prefix in prefixes:
         prefix_iri = prefixes[prefix]
         if iri.startswith(prefix_iri):

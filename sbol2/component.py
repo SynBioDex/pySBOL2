@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from rdflib import URIRef
 
 from .constants import *
@@ -7,36 +9,64 @@ from .mapsto import MapsTo
 from .measurement import Measurement
 from .property import URIProperty, OwnedObject, ReferencedObject
 
+from typing import TYPE_CHECKING
+
+
+if TYPE_CHECKING:
+    from ._typing import OwnedCollection, Reference, URIList
+    from typing import Never
+
 
 class ComponentInstance(Identified):
-    def __init__(self, type_uri, uri, definition, access, version):
+    definition: Reference
+    access: str | None
+    mapsTos: OwnedCollection[MapsTo]
+    measurements: OwnedCollection[Measurement]
+
+    def __init__(self, type_uri: str, uri: str, definition: str, access: str, version: str) -> None:
         super().__init__(type_uri, uri, version)
-        self.definition = ReferencedObject(self, SBOL_DEFINITION,
-                                           SBOL_COMPONENT_DEFINITION,
-                                           '1', '1', [], definition)
-        self.access = URIProperty(self, SBOL_ACCESS, '0', '1', [], access)
-        self.mapsTos = OwnedObject(self, SBOL_MAPS_TOS, MapsTo,
-                                   '0', '*', [])
-        self.measurements = OwnedObject(self, SBOL_MEASUREMENTS, Measurement,
-                                        '0', '*', [])
+        setattr(
+            self, "definition",
+            ReferencedObject(
+                self,
+                SBOL_DEFINITION,
+                SBOL_COMPONENT_DEFINITION,
+                '1',
+                '1',
+                [],
+                definition,
+            ),
+        )
+        setattr(self, "access", URIProperty(self, SBOL_ACCESS, '0', '1', [], access))
+        setattr(self, "mapsTos", OwnedObject(self, SBOL_MAPS_TOS, MapsTo, '0', '*', []))
+        setattr(self, "measurements", OwnedObject(self, SBOL_MEASUREMENTS, Measurement, '0', '*', []))
 
 
 class Component(ComponentInstance):
-    def __init__(self, uri=URIRef('example'), definition='',
-                 access=SBOL_ACCESS_PUBLIC, version=VERSION_STRING):
-        super().__init__(SBOL_COMPONENT, uri, definition, access, version)
-        self.roles = URIProperty(self, SBOL_ROLES, '0', '*',
-                                 [Component._role_set_role_integration])
-        self.roleIntegration = URIProperty(self, SBOL_ROLE_INTEGRATION,
-                                           '0', '1', [])
-        self.sourceLocations = OwnedLocation(self, SBOL_SOURCE_LOCATIONS, '0', '*')
+    roles: URIList
+    roleIntegration: str | None
+    sourceLocations: OwnedLocation
 
-    def addRole(self, new_role):
+    def __init__(
+        self,
+        uri: str = URIRef('example'),
+        definition: str = '',
+        access: str = SBOL_ACCESS_PUBLIC,
+        version: str = VERSION_STRING,
+    ) -> None:
+        super().__init__(SBOL_COMPONENT, uri, definition, access, version)
+        setattr(
+            self, "roles", URIProperty(self, SBOL_ROLES, '0', '*', [Component._role_set_role_integration]),
+        )
+        setattr(self, "roleIntegration", URIProperty(self, SBOL_ROLE_INTEGRATION, '0', '1', []))
+        setattr(self, "sourceLocations", OwnedLocation(self, SBOL_SOURCE_LOCATIONS, '0', '*'))
+
+    def addRole(self, new_role: str) -> None:
         val = self.roles
         val.append(new_role)
         self.roles = val
 
-    def removeRole(self, index=0):
+    def removeRole(self, index: int = 0) -> None:
         val = self.roles
         del val[index]
         self.roles = val
@@ -56,22 +86,28 @@ class Component(ComponentInstance):
 
 
 class FunctionalComponent(ComponentInstance):
-    def __init__(self, uri=URIRef('example'), definition='',
-                 access=SBOL_ACCESS_PUBLIC, direction=SBOL_DIRECTION_NONE,
-                 version=VERSION_STRING):
+    direction: str | None
+
+    def __init__(
+        self,
+        uri: str = URIRef('example'),
+        definition: str = '',
+        access: str = SBOL_ACCESS_PUBLIC,
+        direction: str = SBOL_DIRECTION_NONE,
+        version: str = VERSION_STRING,
+    ) -> None:
         super().__init__(SBOL_FUNCTIONAL_COMPONENT, uri,
                          definition, access, version)
-        self.direction = URIProperty(self, SBOL_DIRECTION,
-                                     '1', '1', [], direction)
+        setattr(self, "direction", URIProperty(self, SBOL_DIRECTION, '1', '1', [], direction))
 
-    def connect(self, interface_component):
+    def connect(self, interface_component: FunctionalComponent) -> None:
         raise NotImplementedError("Not yet implemented")
 
-    def mask(self, masked_component):
+    def mask(self, masked_component: FunctionalComponent) -> None:
         raise NotImplementedError("Not yet implemented")
 
-    def override(selfself, masked_component):
+    def override(selfself, masked_component: FunctionalComponent) -> None:
         raise NotImplementedError("Not yet implemented")
 
-    def isMasked(self):
+    def isMasked(self) -> Never:
         raise NotImplementedError("Not yet implemented")

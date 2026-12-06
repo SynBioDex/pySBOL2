@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import getpass
 import http
 import logging
@@ -19,12 +21,28 @@ from .sbolerror import SBOLErrorCode
 from .identified import Identified
 from . import SearchQuery
 
+from typing import TYPE_CHECKING
+
+
+if TYPE_CHECKING:
+    from .document import Document
+    from collections.abc import Iterable
+    from logging import Logger
+    from os import PathLike
+    from requests import Response
+    from typing import Never
+
 
 class PartShop:
     """A class which provides an API front-end for
     online bioparts repositories"""
 
-    def __init__(self, url, spoofed_url=''):
+    resource: str
+    user: str
+    key: str
+    spoofed_resource: str
+
+    def __init__(self, url: str, spoofed_url: str = '') -> None:
         """
 
         :param url: The URL of the online repository (as a str)
@@ -68,7 +86,7 @@ class PartShop:
         return url
 
     @property
-    def logger(self):
+    def logger(self) -> Logger:
         logger = logging.getLogger('sbol2')
         if not logger.hasHandlers():
             # If there are no handlers, nobody has initialized
@@ -77,14 +95,14 @@ class PartShop:
             logging.basicConfig()
         return logger
 
-    def count(self):
+    def count(self) -> Never:
         """Return the count of objects contained in a PartShop"""
         raise NotImplementedError('Not yet implemented')
 
-    def spoof(self, spoofed_url):
+    def spoof(self, spoofed_url: str) -> None:
         self.spoofed_resource = self._validate_url(spoofed_url, 'spoofed')
 
-    def sparqlQuery(self, query):
+    def sparqlQuery(self, query: str) -> Response:
         """
         Issue a SPARQL query
         :param query: the SPARQL query
@@ -110,7 +128,7 @@ class PartShop:
                             response)
         return response
 
-    def pull(self, uris, doc, recursive=True):
+    def pull(self, uris: str | Iterable[str], doc: Document, recursive: bool = True) -> None:
         """Retrieve an object from an online resource
         :param uris: A list of SBOL objects you want to retrieve,
         or a single SBOL object URI
@@ -160,7 +178,7 @@ class PartShop:
             doc.appendString(response.content, overwrite=True)
             doc.resource_namespaces.add(self.resource)
 
-    def submit(self, doc, collection='', overwrite=0):
+    def submit(self, doc: Document, collection: str = '', overwrite: int = 0) -> Response:
         """Submit a SBOL Document to SynBioHub
         :param doc: The Document to submit
         :param collection: The URI of a SBOL Collection to which the Document
@@ -246,7 +264,7 @@ class PartShop:
         msg = msg.format(uri)
         raise SBOLError(SBOLErrorCode.SBOL_ERROR_INVALID_ARGUMENT, msg)
 
-    def remove(self, uri):
+    def remove(self, uri: str) -> bool:
         query = self._uri2url(uri)
         url = '{}/remove'.format(query)
         headers = {
@@ -264,7 +282,7 @@ class PartShop:
         msg = 'Unknown error: ' + response
         raise SBOLError(SBOLErrorCode.SBOL_ERROR_BAD_HTTP_REQUEST, msg)
 
-    def login(self, user_id, password=''):
+    def login(self, user_id: str, password: str = '') -> Response:
         """In order to submit to a PartShop, you must login first.
         Register on [SynBioHub](http://synbiohub.org) to
         obtain account credentials.
@@ -287,18 +305,18 @@ class PartShop:
         self.key = response.content.decode('utf-8')
         return response
 
-    def getKey(self):
+    def getKey(self) -> str:
         return self.key
 
-    def getURL(self):
+    def getURL(self) -> str:
         return self.resource
 
     # For backward compatibility with pySBOL
-    def getUser(self):
+    def getUser(self) -> str:
         return self.user
 
     # For backward compatibility with pySBOL
-    def getSpoofedURL(self):
+    def getSpoofedURL(self) -> str:
         return self.spoofed_resource
 
     # def addSynBioHubAnnotations(self, doc):
@@ -306,7 +324,7 @@ class PartShop:
     #     for id, toplevel_obj in doc.SBOLObjects:
     #         toplevel_obj.apply(None, None)  # TODO
 
-    def attachFile(self, top_level_uri, filepath):
+    def attachFile(self, top_level_uri: str, filepath: str | PathLike[str]) -> None:
         """Attach a file to an object in SynBioHub.
 
         Returns None if successful.
@@ -344,7 +362,7 @@ class PartShop:
         msg = msg.format(response.status_code)
         raise SBOLError(SBOLErrorCode.SBOL_ERROR_BAD_HTTP_REQUEST, msg)
 
-    def downloadAttachment(self, attachment_uri, filepath='.'):
+    def downloadAttachment(self, attachment_uri: str, filepath: str | PathLike[str] = '.') -> None:
         '''Download a file attachment from SynBioHub.
         :param attachment_uri: The URI of the file to download
         :param filepath: The local path or filename to which the file will be written
@@ -420,9 +438,13 @@ class PartShop:
         # Everything looks good, parse and return the results
         return [self._make_search_item(item) for item in (response.json())]
 
-    def search_general(self, search_text: str,
-                       object_type: Optional[str] = SBOL_COMPONENT_DEFINITION,
-                       offset: int = 0, limit: int = 25) -> List[Identified]:
+    def search_general(
+        self,
+        search_text: str,
+        object_type: str | None = SBOL_COMPONENT_DEFINITION,
+        offset: int = 0,
+        limit: int = 25,
+    ) -> list[Identified]:
         # See https://synbiohub.github.io/api-docs/#search-metadata
         search_url = parseURLDomain(self.resource)
         query = dict(objectType=parseClassName(object_type))
@@ -433,10 +455,14 @@ class PartShop:
         query_url = f'{search_url}/search/{query}&{search_text}/?{params}'
         return self._search(query_url)
 
-    def search_exact(self, search_text: str,
-                     object_type: Optional[str] = SBOL_COMPONENT_DEFINITION,
-                     property_uri: Optional[str] = None,
-                     offset: int = 0, limit: int = 25) -> List[Identified]:
+    def search_exact(
+        self,
+        search_text: str,
+        object_type: str | None = SBOL_COMPONENT_DEFINITION,
+        property_uri: str | None = None,
+        offset: int = 0,
+        limit: int = 25,
+    ) -> list[Identified]:
         # See https://synbiohub.github.io/api-docs/#search-metadata
         search_url = parseURLDomain(self.resource)
         query = dict(objectType=parseClassName(object_type))
@@ -451,7 +477,7 @@ class PartShop:
         query_url = f'{search_url}/search/{query}&/?{params}'
         return self._search(query_url)
 
-    def search_advanced(self, search_query: SearchQuery):
+    def search_advanced(self, search_query: SearchQuery) -> list[Identified]:
         # See https://synbiohub.github.io/api-docs/#search-metadata
         search_url = parseURLDomain(self.resource)
         query = search_query.query_dict()
@@ -467,10 +493,14 @@ class PartShop:
         query_url = f'{search_url}/search/{query}&/?{params}'
         return self._search(query_url)
 
-    def search(self, search_text: Union[str, SearchQuery],
-               object_type: Optional[str] = SBOL_COMPONENT_DEFINITION,
-               property_uri: Optional[Union[str, int]] = None,
-               offset: int = 0, limit: int = 25) -> List[Identified]:
+    def search(
+        self,
+        search_text: str | SearchQuery,
+        object_type: str | None = SBOL_COMPONENT_DEFINITION,
+        property_uri: str | int | None = None,
+        offset: int = 0,
+        limit: int = 25,
+    ) -> list[Identified]:
         # if search_text is a SearchQuery, dispatch to search_advanced
         if type(search_text) is SearchQuery:
             return self.search_advanced(search_text)
@@ -500,7 +530,7 @@ class PartShop:
         # Everything looks good, parse and return the results
         return int(response.text)
 
-    def search_count(self, search_text, object_type, property_uri):
+    def search_count(self, search_text: str, object_type: str | None, property_uri: str) -> int:
         search_url = parseURLDomain(self.resource)
         query = dict(objectType=parseClassName(object_type))
         query = urllib.parse.urlencode(query)
@@ -511,14 +541,19 @@ class PartShop:
         url = f'{search_url}/searchCount/{query}&{search_text}/'
         return self._search_count(url)
 
-    def search_count_advanced(self, search_query):
+    def search_count_advanced(self, search_query: SearchQuery) -> int:
         search_url = parseURLDomain(self.resource)
         query = search_query.query_dict()
         query = urllib.parse.urlencode(query)
         url = f'{search_url}/searchCount/{query}&/'
         return self._search_count(url)
 
-    def searchCount(self, search_text, object_type=None, property_uri=None):
+    def searchCount(
+        self,
+        search_text: str | SearchQuery,
+        object_type: str | None = None,
+        property_uri: str | None = None,
+    ) -> int:
         """Returns the number of records matching the given criteria.
         """
         # if search_text is a SearchQuery, dispatch to search_count_advanced

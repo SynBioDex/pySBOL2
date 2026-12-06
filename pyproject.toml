@@ -52,6 +52,10 @@ dev = [
 
 [tool.setuptools]
 packages = [ "sbol2" ]
-# Include libSBOLj.jar in the distribution
-package-data.sbol2 = [ "libSBOLj.jar" ]
+package-data.sbol2 = ["libSBOLj.jar", "py.typed"]
 dynamic.version = { attr = "sbol2.__version__" }
+
+[tool.pyright]
+include = ["test/typing_api.py"]
+pythonVersion = "3.11"
+typeCheckingMode = "strict"

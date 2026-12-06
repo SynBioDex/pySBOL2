@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import logging
 import posixpath
 from typing import List
@@ -16,6 +18,17 @@ from .sbolerror import SBOLErrorCode
 from .uridict import URIDict
 from . import SBOL2Serialize
 from . import validation
+
+from typing import TYPE_CHECKING
+
+
+if TYPE_CHECKING:
+    from .document import Document
+    from collections.abc import Callable
+    from logging import Logger
+    from rdflib import Graph
+    from rdflib.term import Node
+    from typing import Never, Self
 
 
 # This is an internal function, not part of the public API
@@ -53,6 +66,13 @@ class SBOLObject:
      and contains methods for serializing and parsing RDF triples.
     """
 
+    identity: str
+    rdf_type: str
+    doc: Document | None
+    parent: SBOLObject | None
+    properties: URIDict[list[Node]]
+    owned_objects: URIDict[list[SBOLObject]]
+
     def _serialize(self):
         # Convert and SBOL object into RDF triples.
         raise NotImplementedError("Not yet implemented")
@@ -76,8 +96,7 @@ class SBOLObject:
     # see Section 11.2 of the [SBOL specification document
     # (http://sbolstandard.org/wp-content/uploads/2015/08/SBOLv2.0.1.pdf).
 
-    def __init__(self, type_uri=rdflib.URIRef(UNDEFINED),
-                 uri=rdflib.URIRef("example")):
+    def __init__(self, type_uri: str = rdflib.URIRef(UNDEFINED), uri: str = rdflib.URIRef('example')) -> None:
         """Open-world constructor."""
         self.owned_objects = URIDict()  # map<rdf_type, vector<SBOLObject>>
         self.properties = URIDict()  # map<rdf_type, vector<SBOLObject>>
@@ -87,15 +106,14 @@ class SBOLObject:
         self._hidden_properties = []
         self.rdf_type = str(type_uri)
         self._namespaces = {}
-        self.identity = URIProperty(self, SBOL_IDENTITY, '0', '1',
-                                    [validation.sbol_rule_10202])
+        setattr(self, "identity", URIProperty(self, SBOL_IDENTITY, '0', '1', [validation.sbol_rule_10202]))
         uri = URIRef(uri)
         if hasHomespace():
             uri = posixpath.join(getHomespace(), uri)
         self.identity = uri
 
     @property
-    def logger(self):
+    def logger(self) -> Logger:
         logger = logging.getLogger('sbol2')
         if not logger.hasHandlers():
             # If there are no handlers, nobody has initialized
@@ -104,7 +122,7 @@ class SBOLObject:
             logging.basicConfig()
         return logger
 
-    def __uri__(self) -> rdflib.URIRef:
+    def __uri__(self) -> URIRef:
         """Returns a URIRef representing this object.
 
         :return: The identity of this object as an rdflib.URIRef
@@ -113,23 +131,23 @@ class SBOLObject:
         return rdflib.URIRef(self.identity)
 
     @property
-    def type(self):
+    def type(self) -> str:
         return self.rdf_type
 
     @property
     @deprecated(reason='`this` no longer makes sense')
-    def this(self):
+    def this(self) -> Self:
         # For backward compatibility with pySBOL. Just return myself.
         return self
 
-    def getTypeURI(self):
+    def getTypeURI(self) -> str:
         """
         :return: The uniform resource identifier that describes
         the RDF-type of this SBOL Object.
         """
         return self.rdf_type
 
-    def getClassName(self, rdf_type):
+    def getClassName(self, rdf_type: str) -> str:
         """Parses a local class name from the RDF-type of this SBOL Object."""
         if '#' in rdf_type:
             return rdf_type.split('#')[1]
@@ -137,7 +155,7 @@ class SBOLObject:
             return rdf_type
 
     @deprecated(reason='This is an obsolete carryover from the C++ library')
-    def cast(self, cls):
+    def cast(self, cls: type[SBOLObject]) -> Self:
         if not isinstance(self, cls):
             msg = 'Cannot cast instance of {} to class {}'
             msg = msg.format(type(self).__name__, cls.__name__)
@@ -146,7 +164,7 @@ class SBOLObject:
         # in Python.
         return self
 
-    def find(self, uri):
+    def find(self, uri: str) -> SBOLObject | None:
         """Search this object recursively to see if an object or
         any child object with URI already exists.
 
@@ -168,7 +186,7 @@ class SBOLObject:
                     return match
         return None
 
-    def cacheObjects(self, objectCache):
+    def cacheObjects(self, objectCache: dict[str, SBOLObject]) -> None:
         """TODO document
 
         :param objectCache: a dictionary mapping strings to SBOLObjects
@@ -176,7 +194,7 @@ class SBOLObject:
         """
         raise NotImplementedError("Not yet implemented")
 
-    def find_property(self, uri):
+    def find_property(self, uri: str) -> SBOLObject | None:
         """Search this object recursively to see if it contains
         a member property with the given RDF type.
 
@@ -193,7 +211,7 @@ class SBOLObject:
                     return match
         return None
 
-    def find_property_value(self, uri, value, matches=None):
+    def find_property_value(self, uri: str, value: Node, matches: list[SBOLObject] | None = None) -> list[SBOLObject]:
         """Search this object recursively to see if it contains
         a member property with the given RDF type
         and indicated property value.
@@ -221,7 +239,7 @@ class SBOLObject:
             pass
         return matches
 
-    def find_reference(self, uri):
+    def find_reference(self, uri: str) -> list[SBOLObject]:
         """Search this object recursively to see if it contains
         a member property with the given RDF type
         and indicated property value.
@@ -242,7 +260,7 @@ class SBOLObject:
                 references.append(self)
         return references
 
-    def compare(self, other):
+    def compare(self, other: object) -> bool:
         """Compare two SBOLObjects. The behavior is currently undefined for
         objects with custom annotations or extension classes.
 
@@ -275,7 +293,7 @@ class SBOLObject:
         except IndexError:
             return ''
 
-    def getPropertyValues(self, property_uri: str) -> List[str]:
+    def getPropertyValues(self, property_uri: str) -> list[str]:
         """Get all values of a custom annotation property by its URI.
 
         :param property_uri: The URI for the property.
@@ -291,7 +309,7 @@ class SBOLObject:
             raise SBOLError(SBOLErrorCode.SBOL_ERROR_NOT_FOUND,
                             'Property {} not found'.format(property_uri))
 
-    def getProperties(self):
+    def getProperties(self) -> list[str]:
         """Gets URIs for all properties contained by this object.
         This includes SBOL core properties as well as
         custom annotations. Use this to find custom extension data
@@ -304,7 +322,7 @@ class SBOLObject:
         return property_uris + owned_objects_uris
 
     @deprecated(reason='Use extension properties instead')
-    def setPropertyValue(self, property_uri, val):
+    def setPropertyValue(self, property_uri: str, val: object) -> None:
         """Set and overwrite the value for a user-defined annotation property.
 
         :param property_uri:
@@ -341,7 +359,7 @@ class SBOLObject:
                     val = rdflib.URIRef(val)
         self.properties[property_uri][0] = val
 
-    def addPropertyValue(self, property_uri, val):
+    def addPropertyValue(self, property_uri: str, val: object) -> None:
         """Append a value to a user-defined annotation property.
 
         :param property_uri:
@@ -350,7 +368,7 @@ class SBOLObject:
         """
         raise NotImplementedError("Not yet implemented")
 
-    def setAnnotation(self, property_uri, val):
+    def setAnnotation(self, property_uri: str, val: object) -> Never:
         """Set the value for a user-defined annotation property.
         Synonymous with setPropertyValue.
 
@@ -362,7 +380,7 @@ class SBOLObject:
         """
         raise NotImplementedError("Not yet implemented")
 
-    def getAnnotation(self, property_uri):
+    def getAnnotation(self, property_uri: str) -> Never:
         """Get the value of a custom annotation property by its URI.
         Synonymous with getPropertyValue.
 
@@ -371,7 +389,7 @@ class SBOLObject:
         """
         raise NotImplementedError("Not yet implemented")
 
-    def apply(self, callback, user_data):
+    def apply(self, callback: Callable[[SBOLObject, object], object], user_data: object) -> None:
         """
         Recursively call this callback function on the user_data provided
         :param callback: the callback function
@@ -380,7 +398,7 @@ class SBOLObject:
         """
         raise NotImplementedError("Not yet implemented")
 
-    def update_uri(self):
+    def update_uri(self) -> None:
         """
         Recursively generates SBOL compliant ids for an object and all
         its owned objects, then checks to make sure that these ids are unique.
@@ -388,7 +406,7 @@ class SBOLObject:
         """
         raise NotImplementedError("Implemented by child classes")
 
-    def build_graph(self, graph):
+    def build_graph(self, graph: Graph) -> None:
         graph.add((rdflib.URIRef(self.identity),
                    rdflib.RDF.type,
                    rdflib.URIRef(self.rdf_type)))
@@ -421,7 +439,7 @@ class SBOLObject:
     def __str__(self):
         return self.identity
 
-    def is_top_level(self):
+    def is_top_level(self) -> bool:
         return False
 
     def __getattribute__(self, name):

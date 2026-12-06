@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from enum import Enum
 from typing import Any
 
@@ -25,14 +27,14 @@ class SBOLErrorCode(Enum):
 
 class SBOLError(Exception):
 
-    def __init__(self, err: SBOLErrorCode, message: Any):
+    def __init__(self, err: SBOLErrorCode, message: Any) -> None:
         if not isinstance(err, SBOLErrorCode):
             raise TypeError('SBOLError err argument must be a SBOLErrorCode')
         self._message = str(message)
         self._err = err
 
-    def what(self):
+    def what(self) -> object:
         return self._message
 
-    def error_code(self):
+    def error_code(self) -> SBOLErrorCode:
         return self._err

@@ -42,6 +42,20 @@ We use [pycodestyle](https://pypi.org/project/pycodestyle/) for our coding guide
 follows PEP8.  Please ensure that any contributions pass pycodestyle
 with a max line width of 90 characters.
 
+## TYPE INFORMATION
+
+pySBOL2 ships inline annotations and a `py.typed` marker. Annotate public
+signatures and properties in the module that implements them. Model SBOL
+properties as the values callers read and write. Reference setters can
+accept SBOL objects even when their getters return URI strings, and owned
+child collections retain their element type.
+
+After installing the package, run the strict check for the public API:
+
+```shell
+uvx pyright --pythonpath .venv/bin/python
+```
+
 ## GIT PRE-COMMIT HOOK
 
 If you are a developer, please run `./dev/bootstrap.sh` to set up the pre-commit hooks.

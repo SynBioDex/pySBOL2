@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from enum import Enum
 from typing import Any
 import warnings
@@ -5,6 +7,14 @@ import warnings
 from .sbolerror import SBOLError
 from .sbolerror import SBOLErrorCode
 from rdflib import URIRef
+
+from typing import TYPE_CHECKING
+
+
+if TYPE_CHECKING:
+    from .object import SBOLObject
+    from collections.abc import Callable
+    from typing import ClassVar
 
 
 class FileFormats(Enum):
@@ -39,7 +49,7 @@ class ConfigOptions(Enum):
     VERBOSE = 'verbose'
 
 
-options = {
+options: dict[str, str | bool] = {
     ConfigOptions.HOMESPACE.value: 'http://examples.org',
     ConfigOptions.SBOL_COMPLIANT_URIS.value: True,
     ConfigOptions.SBOL_TYPED_URIS.value: True,
@@ -66,7 +76,7 @@ options = {
 }
 
 
-valid_options = {
+valid_options: dict[str, set[str] | set[bool]] = {
     ConfigOptions.SBOL_COMPLIANT_URIS.value: {True, False},
     ConfigOptions.SBOL_TYPED_URIS.value: {True, False},
     ConfigOptions.SERIALIZATION_FORMAT.value: {'sbol', 'rdfxml',
@@ -93,7 +103,7 @@ home = None
 # Flag indicating whether an object's type is included in SBOL-compliant URIs.
 SBOLCompliantTypes = 1
 catch_exceptions = 0
-file_format = 'rdfxml'
+file_format: str = 'rdfxml'
 
 
 class Config:
@@ -104,6 +114,8 @@ class Config:
     through the setOption and getOption methods.
     """
 
+    SBOL_DATA_MODEL_REGISTER: ClassVar[dict[URIRef, Callable[[], SBOLObject]]]
+
     # Dictionary which holds builder functions for SBOL objects. The key is the
     # RDFtype of the object which is parsed from the SBOL file. The dictionary is
     # populated with SBOL core classes in document.py.  The dictionary also supports
@@ -111,7 +123,7 @@ class Config:
     SBOL_DATA_MODEL_REGISTER = {}
 
     @staticmethod
-    def register_extension_class(builder, type_uri):
+    def register_extension_class(builder: Callable[[], SBOLObject], type_uri: str) -> None:
         """Register an extension class and its namespace, so custom data
         can be embedded into and read from SBOL files.
 
@@ -121,7 +133,7 @@ class Config:
         Config.SBOL_DATA_MODEL_REGISTER[URIRef(type_uri)] = builder
 
     @staticmethod
-    def setHomespace(ns):
+    def setHomespace(ns: str) -> None:
         """Setting the Homespace has several advantages.
         It simplifies object creation and retrieval from Documents.
         In addition, it serves as a way for a user
@@ -134,7 +146,7 @@ class Config:
         options[ConfigOptions.HOMESPACE.value] = ns
 
     @staticmethod
-    def getHomespace():
+    def getHomespace() -> str:
         """
 
         :return: The Homespace (a string representing the default namespace).
@@ -142,7 +154,7 @@ class Config:
         return options[ConfigOptions.HOMESPACE.value]
 
     @staticmethod
-    def hasHomespace():
+    def hasHomespace() -> bool:
         """
 
         :return: True if Homespace is set, False otherwise.
@@ -153,7 +165,7 @@ class Config:
                 options[homespace] != "")
 
     @staticmethod
-    def setFileFormat(_file_format):
+    def setFileFormat(_file_format: str | FileFormats) -> None:
         """
 
         :param _file_format: The file format to use.
@@ -169,7 +181,7 @@ class Config:
             file_format = FileFormats.RDFXML.value
 
     @staticmethod
-    def getFileFormat():
+    def getFileFormat() -> str:
         """
 
         :return: The file format.
@@ -177,7 +189,7 @@ class Config:
         return file_format
 
     @staticmethod
-    def setOption(option, val):
+    def setOption(option: str | ConfigOptions, val: str | bool) -> None:
         """
         Configure options for libSBOL. Access online validation and conversion.
 
@@ -227,7 +239,7 @@ class Config:
             options[option] = val
 
     @staticmethod
-    def getOption(option):
+    def getOption(option: str | ConfigOptions) -> str | bool:
         """Get current option value for online validation and conversion
 
         :param option: The option key
@@ -248,23 +260,23 @@ class Config:
 
 
 # Global methods
-def setHomespace(ns):
+def setHomespace(ns: str) -> None:
     Config.setHomespace(ns)
 
 
-def getHomespace():
+def getHomespace() -> str:
     return Config.getHomespace()
 
 
-def hasHomespace():
+def hasHomespace() -> bool:
     return Config.hasHomespace()
 
 
-def setFileFormat(file_format):
+def setFileFormat(file_format: str | FileFormats) -> None:
     Config.setFileFormat(file_format)
 
 
-def getFileFormat():
+def getFileFormat() -> str:
     return Config.getFileFormat()
 
 
@@ -334,7 +346,7 @@ def getFileFormat():
 #            os.sep + display_id + os.sep + version
 
 
-def parseClassName(uri):
+def parseClassName(uri: str) -> str:
     if '#' in uri:
         return uri[uri.rindex('#')+1:]
     elif '/' in uri:
@@ -343,7 +355,7 @@ def parseClassName(uri):
         return ''
 
 
-def parseNamespace(uri):
+def parseNamespace(uri: str) -> str:
     if '#' in uri:
         return uri[:uri.rindex('#')]
     elif '/' in uri:
@@ -352,14 +364,14 @@ def parseNamespace(uri):
         return ''
 
 
-def parseURLDomain(url):
+def parseURLDomain(url: str) -> str:
     protocol, path = url.split('://')
     path = path.split('/')[0]
     url = '://'.join([protocol, path])
     return url
 
 
-def parsePropertyName(uri):
+def parsePropertyName(uri: str) -> str:
     return parseClassName(uri)
 
 
