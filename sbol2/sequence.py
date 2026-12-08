@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from deprecated import deprecated
 from rdflib import URIRef
 
@@ -8,6 +10,13 @@ from .config import Config, ConfigOptions
 from .sbolerror import SBOLError, SBOLErrorCode
 from .location import Range
 
+from typing import TYPE_CHECKING
+
+
+if TYPE_CHECKING:
+    from .componentdefinition import ComponentDefinition
+    from collections.abc import Callable
+
 
 class Sequence(TopLevel):
     """
@@ -15,9 +24,17 @@ class Sequence(TopLevel):
     of a ComponentDefinition object.
     """
 
-    def __init__(self, uri=URIRef("example"), elements="",
-                 encoding=SBOL_ENCODING_IUPAC,
-                 version=VERSION_STRING, type_uri=SBOL_SEQUENCE):
+    elements: str | None
+    encoding: str | None
+
+    def __init__(
+        self,
+        uri: str = URIRef('example'),
+        elements: str = '',
+        encoding: str = SBOL_ENCODING_IUPAC,
+        version: str = VERSION_STRING,
+        type_uri: str = SBOL_SEQUENCE,
+    ) -> None:
         """Construct a Sequence.
 
         :param uri: A full URI including a scheme, namespace, and identifier.
@@ -40,10 +57,8 @@ class Sequence(TopLevel):
         # these characters could represent the nucleotide bases
         # of a molecule of DNA, the amino acid residues of a protein,
         # or the atoms and chemical bonds of a small molecule.
-        self.elements = TextProperty(self, SBOL_ELEMENTS,
-                                     '1', '1', [], elements)
-        self.encoding = URIProperty(self, SBOL_ENCODING,
-                                    '1', '1', [], encoding)
+        setattr(self, "elements", TextProperty(self, SBOL_ELEMENTS, '1', '1', [], elements))
+        setattr(self, "encoding", URIProperty(self, SBOL_ENCODING, '1', '1', [], encoding))
 
     # The encoding property is REQUIRED and has a data type of URI.
     # This property MUST indicate how the elements property of a Sequence
@@ -67,27 +82,27 @@ class Sequence(TopLevel):
     # | Protein                   | IUPAC Protein  | SBOL_ENCODING_IUPAC_PROTEIN | http://www.chem.qmul.ac.uk/iupac/AminoAcid/      |
     # | Small Molecule            | SMILES         | SBOL_ENCODING_SMILES        | http://www.opensmiles.org/opensmiles.html        |
 
-    def __len__(self):
+    def __len__(self) -> int:
         """
 
         :return: The length of the primary sequence in the elements property.
         """
         return len(self.elements)
 
-    def __bool__(self):
+    def __bool__(self) -> bool:
         # Ignore list semantics for boolean conversion.
         # A sequence is True if it exists.
         return True
 
     @deprecated(reason='Use len(sequence) instead')
-    def length(self):
+    def length(self) -> int:
         """
 
         :return: The length of the primary sequence in the elements property.
         """
         return len(self)
 
-    def synthesize(self, clone_id):
+    def synthesize(self, clone_id: str) -> None:
         """
 
         :param clone_id: A URI for the build, or displayId if working in
@@ -96,7 +111,11 @@ class Sequence(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def compile(self, composite_sequence='', assembly_method=None):
+    def compile(
+        self,
+        composite_sequence: str = '',
+        assembly_method: Callable[[list[ComponentDefinition]], list[ComponentDefinition]] | None = None,
+    ) -> str | None:
         if not self.doc:
             raise ValueError('Cannot compile Sequence <%s>. The Sequence must belong to '
                              'a Document in order to compile.' % self.identity)

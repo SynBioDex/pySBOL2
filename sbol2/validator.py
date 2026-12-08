@@ -3,6 +3,8 @@
 # zach.zundel@utah.edu
 # 08/13/2016
 # Imported from https://github.com/SynBioDex/SBOL-Validator
+from __future__ import annotations
+
 import subprocess
 import tempfile
 import uuid
@@ -11,18 +13,32 @@ import os
 
 from sbol2 import Config, ConfigOptions
 
+from typing import TYPE_CHECKING
+
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Mapping
+    from os import PathLike
+
 
 class ValidationResult:
-    def __init__(self, output_file, equality):
+    valid: bool
+    equal: bool
+    errors: list[str]
+    output_file: str
+    check_equality: bool
+    result: str
+
+    def __init__(self, output_file: str, equality: bool) -> None:
         self.check_equality = equality
         self.output_file = output_file
         self.valid = False
         self.errors = []
 
-    def digest_errors(self, output):
+    def digest_errors(self, output: str) -> None:
         self.errors = output.strip().split('\n')
 
-    def decipher(self, output, options):
+    def decipher(self, output: str, options: ValidationOptions) -> None:
         if self.check_equality:
             if "differ" in output or "not found in" in output:
                 self.equal = False
@@ -40,21 +56,25 @@ class ValidationResult:
                 with open(options.output_file, 'r') as file:
                     self.result = file.read()
 
-    def broken_validation_request(self, command):
+    def broken_validation_request(self, command: Iterable[str]) -> None:
         self.valid = False
         self.errors = ["Something about your validation request is contradictory or poorly-formed!", " ".join(command)]
 
-    def json(self):
+    def json(self) -> dict[str, object]:
         return self.__dict__
 
 
 class ValidationRun:
-    def __init__(self, options, validation_file, diff_file=None):
+    options: ValidationOptions
+    validation_file: str
+    diff_file: str | None
+
+    def __init__(self, options: ValidationOptions, validation_file: str, diff_file: str | None = None) -> None:
         self.options = options
         self.validation_file = validation_file
         self.diff_file = diff_file
 
-    def execute(self):
+    def execute(self) -> dict[str, object]:
         result = ValidationResult(self.options.output_file, self.options.test_equality)
 
         # Attempt to run command
@@ -75,6 +95,22 @@ class ValidationRun:
 
 
 class ValidationOptions:
+    output_file: str
+    language: str
+    subset_uri: str | bool
+    fail_on_first_error: bool
+    provide_detailed_stack_trace: bool
+    check_uri_compliance: bool
+    check_completeness: bool
+    check_best_practices: bool
+    uri_prefix: str | bool
+    version: str | bool
+    insert_type: bool
+    test_equality: bool
+    return_file: bool
+    main_file_name: str
+    diff_file_name: str
+
     language = "SBOL2"
     subset_uri = False
     fail_on_first_error = False
@@ -90,10 +126,10 @@ class ValidationOptions:
     main_file_name = "main file"
     diff_file_name = "comparison file"
 
-    def __init__(self, return_file):
+    def __init__(self, return_file: bool) -> None:
         self.return_file = return_file
 
-    def build(self, work_dir, data):
+    def build(self, work_dir: str | PathLike[str], data: Mapping[str, object]) -> None:
         for key, value in data.items():
             setattr(self, key, value)
         self.output_file = os.path.join(work_dir, str(uuid.uuid4()))
@@ -107,7 +143,7 @@ class ValidationOptions:
         else:
             self.output_file = self.output_file + '.fasta'
 
-    def command(self, jar_path, validation_file, diff_file=None):
+    def command(self, jar_path: str, validation_file: str, diff_file: str | None = None) -> list[str]:
         java_location = Config.getOption(ConfigOptions.JAVA_LOCATION)
         command = [java_location, "-jar", jar_path, validation_file, "-o", self.output_file, "-l", self.language]
 
@@ -149,7 +185,7 @@ class ValidationOptions:
         return command
 
 
-def do_validation(json):
+def do_validation(json: Mapping[str, object]) -> dict[str, object]:
     """
     Performs validation based on a json request
     """

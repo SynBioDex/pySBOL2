@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import posixpath
 from typing import Union
 
@@ -16,6 +18,14 @@ from .sbolerror import SBOLErrorCode
 from .config import parseClassName
 from . import validation
 from .versionproperty import VersionProperty
+
+from typing import TYPE_CHECKING
+
+
+if TYPE_CHECKING:
+    from ._typing import ReferenceList, URIList
+    from .document import Document
+    from typing import Self
 
 
 class Identified(SBOLObject):
@@ -48,6 +58,15 @@ class Identified(SBOLObject):
     # (for example, 1 < 1.3.1 < 2.0-beta).
     # For a full explanation, see the linked resources.
     # _version = None
+    persistentIdentity: str | None
+    displayId: str | None
+    version: str | None
+    name: str | None
+    description: str | None
+    wasDerivedFrom: URIList
+    wasGeneratedBy: ReferenceList
+    identity: str
+
     version: Union[str, VersionProperty]
 
     # The wasDerivedFrom property is OPTIONAL and has a data type of URI.
@@ -84,16 +103,22 @@ class Identified(SBOLObject):
     # text description of an Identified object.
     # _description = None
 
-    def __init__(self, type_uri=SBOL_IDENTIFIED, uri=URIRef('example'),
-                 version=VERSION_STRING):
+    def __init__(
+        self,
+        type_uri: str = SBOL_IDENTIFIED,
+        uri: str = URIRef('example'),
+        version: str = VERSION_STRING,
+    ) -> None:
         super().__init__(type_uri, uri)
-        self.persistentIdentity = URIProperty(self, SBOL_PERSISTENT_IDENTITY,
-                                              '0', '1', None, URIRef(uri))
-        self.displayId = TextProperty(self, SBOL_DISPLAY_ID, '0', '1',
-                                      [validation.sbol_rule_10204])
-        self.version = VersionProperty(self, SBOL_VERSION, '0', '1', None, version)
-        self.name = TextProperty(self, SBOL_NAME, '0', '1', None)
-        self.description = TextProperty(self, SBOL_DESCRIPTION, '0', '1', None)
+        setattr(
+            self, "persistentIdentity", URIProperty(self, SBOL_PERSISTENT_IDENTITY, '0', '1', None, URIRef(uri)),
+        )
+        setattr(
+            self, "displayId", TextProperty(self, SBOL_DISPLAY_ID, '0', '1', [validation.sbol_rule_10204]),
+        )
+        setattr(self, "version", VersionProperty(self, SBOL_VERSION, '0', '1', None, version))
+        setattr(self, "name", TextProperty(self, SBOL_NAME, '0', '1', None))
+        setattr(self, "description", TextProperty(self, SBOL_DESCRIPTION, '0', '1', None))
         if Config.getOption(ConfigOptions.SBOL_COMPLIANT_URIS.value) is True:
             self.displayId = uri
             self.persistentIdentity = URIRef(posixpath.join(getHomespace(), uri))
@@ -117,16 +142,24 @@ class Identified(SBOLObject):
             self.persistentIdentity = URIRef(posixpath.join(getHomespace(),
                                                             uri))
         # Provo hooks
-        self.wasDerivedFrom = URIProperty(self, SBOL_WAS_DERIVED_FROM,
-                                          '0', '*', None)
-        self.wasGeneratedBy = ReferencedObject(self, PROVO_WAS_GENERATED_BY,
-                                               PROVO_WAS_GENERATED_BY, '0', '*', [])
+        setattr(self, "wasDerivedFrom", URIProperty(self, SBOL_WAS_DERIVED_FROM, '0', '*', None))
+        setattr(
+            self, "wasGeneratedBy",
+            ReferencedObject(
+                self,
+                PROVO_WAS_GENERATED_BY,
+                PROVO_WAS_GENERATED_BY,
+                '0',
+                '*',
+                [],
+            ),
+        )
         # self._identity.validate() # TODO
 
-    def generate(self):
+    def generate(self) -> None:
         raise NotImplementedError("Not yet implemented")
 
-    def update_uri(self):
+    def update_uri(self) -> None:
         """
         Recursively generates SBOL compliant ids for an object and all
         its owned objects, then checks to make sure that these ids are unique.
@@ -166,7 +199,12 @@ class Identified(SBOLObject):
                                 "An object with URI " + str(self.identity) +
                                 " is already in the Document")
 
-    def copy(self, target_doc=None, target_namespace=None, version=None):
+    def copy(
+        self,
+        target_doc: Document | None = None,
+        target_namespace: str | None = None,
+        version: str | None = None,
+    ) -> Self:
 
         new_obj = self.__class__()
 
@@ -289,7 +327,7 @@ class Identified(SBOLObject):
         return new_obj
 
 
-def parseNamespace(uri):
+def parseNamespace(uri: str) -> str:
     '''
     Utility function for parsing the namespace from an RDF type -- note, this
     will work on some SBOL object URIs, but not universally.  It is primarily
@@ -304,7 +342,7 @@ def parseNamespace(uri):
     return ''
 
 
-def replace_namespace(old_uri, target_namespace, rdf_type):
+def replace_namespace(old_uri: str, target_namespace: str, rdf_type: str) -> str:
     """
     Utility function for mapping an SBOL object's identity into a new namespace. The
     rdf_type is used to map to and from sbol-typed namespaces.

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from . import validation
 from .component import FunctionalComponent
 from .config import Config, ConfigOptions
@@ -11,10 +13,24 @@ from .toplevel import TopLevel
 
 import rdflib
 
+from typing import TYPE_CHECKING
+
+
+if TYPE_CHECKING:
+    from ._typing import OwnedCollection, ReferenceList, URIList
+    from .componentdefinition import ComponentDefinition
+    from collections.abc import Callable, Iterable
+
 
 class ModuleDefinition(TopLevel):
     """ModuleDefinition is a principle top-level class for
     describing the function of a design."""
+
+    roles: URIList
+    models: ReferenceList
+    functionalComponents: OwnedCollection[FunctionalComponent]
+    modules: OwnedCollection[Module]
+    interactions: OwnedCollection[Interaction]
 
     # The roles property is an OPTIONAL set of URIs that clarifies
     # the intended function of a ModuleDefinition.
@@ -77,8 +93,12 @@ class ModuleDefinition(TopLevel):
     # a different way or at a different level of detail.
     models = None
 
-    def __init__(self, uri=rdflib.URIRef("example"), version=VERSION_STRING,
-                 type_uri=SBOL_MODULE_DEFINITION):
+    def __init__(
+        self,
+        uri: str = rdflib.URIRef('example'),
+        version: str = VERSION_STRING,
+        type_uri: str = SBOL_MODULE_DEFINITION,
+    ) -> None:
         """Construct a ModuleDefinition
 
         :param uri: A full URI including a scheme, namespace, and identifier.
@@ -91,30 +111,43 @@ class ModuleDefinition(TopLevel):
         derived from this one (optional)
         """
         super().__init__(type_uri, uri, version)
-        self.roles = URIProperty(self, SBOL_ROLES, '0', '*', None)
-        self.models = ReferencedObject(self, SBOL_MODELS,
-                                       SBOL_MODEL, '0', '*', [])
-        self.functionalComponents = OwnedObject(self,
-                                                SBOL_FUNCTIONAL_COMPONENTS,
-                                                FunctionalComponent,
-                                                '0', '*', [])
-        self.modules = OwnedObject(self, SBOL_MODULES, Module,
-                                   '0', '*', [])
-        self.interactions = OwnedObject(self, SBOL_INTERACTIONS,
-                                        Interaction,
-                                        '0', '*', [validation.libsbol_rule_17])
+        setattr(self, "roles", URIProperty(self, SBOL_ROLES, '0', '*', None))
+        setattr(self, "models", ReferencedObject(self, SBOL_MODELS, SBOL_MODEL, '0', '*', []))
+        setattr(
+            self, "functionalComponents",
+            OwnedObject(
+                self,
+                SBOL_FUNCTIONAL_COMPONENTS,
+                FunctionalComponent,
+                '0',
+                '*',
+                [],
+            ),
+        )
+        setattr(self, "modules", OwnedObject(self, SBOL_MODULES, Module, '0', '*', []))
+        setattr(
+            self, "interactions",
+            OwnedObject(
+                self,
+                SBOL_INTERACTIONS,
+                Interaction,
+                '0',
+                '*',
+                [validation.libsbol_rule_17],
+            ),
+        )
 
-    def addRole(self, new_role):
+    def addRole(self, new_role: str) -> None:
         val = self.roles
         val.append(new_role)
         self.roles = val
 
-    def removeRole(self, index=0):
+    def removeRole(self, index: int = 0) -> None:
         val = self.roles
         del val[index]
         self.roles = val
 
-    def setOutput(self, output):
+    def setOutput(self, output: ComponentDefinition) -> None:
         """Defines an output for a sub-Module.
         Useful for top-down assembly of Modules and sub-Modules.
 
@@ -131,7 +164,7 @@ class ModuleDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def setOutputFunctional(self, output):
+    def setOutputFunctional(self, output: FunctionalComponent) -> None:
         """Configures a FunctionalComponent as an output for a Module.
 
         Useful for bottom-up assembly of Modules and sub-Modules.
@@ -141,7 +174,7 @@ class ModuleDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def setInput(self, input):
+    def setInput(self, input: ComponentDefinition) -> None:
         """Defines an input for a sub-Module. Useful for top-down assembly
         of Modules and sub-Modules.
 
@@ -159,7 +192,7 @@ class ModuleDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def setInputFunctional(self, input):
+    def setInputFunctional(self, input: FunctionalComponent) -> None:
         """Configures a FunctionalComponent as an input for a Module.
 
         Useful for bottom-up assembly of Modules and sub-Modules.
@@ -168,7 +201,7 @@ class ModuleDefinition(TopLevel):
         :return: None
         """
 
-    def connect(self, output, input):
+    def connect(self, output: FunctionalComponent, input: FunctionalComponent) -> None:
         """Connects the output of a sub-Module with the input
         of another sub-Module. Auto-constructs MapsTo objects.
 
@@ -180,7 +213,7 @@ class ModuleDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def override(self, highlevel, lowlevel):
+    def override(self, highlevel: FunctionalComponent, lowlevel: FunctionalComponent) -> None:
         """Overrides a low-level component in an abstract sub-Module
         with a high-level component
         in a parent ModuleDefinition, for example when overriding
@@ -192,7 +225,11 @@ class ModuleDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def applyToModuleHierarchy(self, callback=None, user_data=None):
+    def applyToModuleHierarchy(
+        self,
+        callback: Callable[[ModuleDefinition, object], object] | None = None,
+        user_data: object = None,
+    ) -> list[ModuleDefinition]:
         """Perform an operation on every ModuleDefinition in a
         structurally-linked hierarchy of ModuleDefinitions
         by applying a callback function. If no callback is specified,
@@ -214,7 +251,7 @@ class ModuleDefinition(TopLevel):
                 result.extend(md.applyToModuleHierarchy(callback, user_data))
         return result
 
-    def assemble(self, list_of_modules):
+    def assemble(self, list_of_modules: Iterable[ModuleDefinition]) -> None:
         """Assemble a high-level ModuleDefinition from lower-level submodules.
 
         Autoconstructs Module objects in the process.
@@ -229,5 +266,5 @@ class ModuleDefinition(TopLevel):
             m = self.modules.create(mdef.displayId)
             m.definition = mdef.identity
 
-    def getTypeURI(self):
+    def getTypeURI(self) -> str:
         return SBOL_MODULE_DEFINITION

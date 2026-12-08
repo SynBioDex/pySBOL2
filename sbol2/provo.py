@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from rdflib import URIRef
 
 from . import validation
@@ -9,10 +11,23 @@ from .property import ReferencedObject
 from .property import URIProperty
 from .toplevel import TopLevel
 
+from typing import TYPE_CHECKING
+
+
+if TYPE_CHECKING:
+    from ._typing import OwnedCollection, Reference, ReferenceList, URIList
+    from .object import SBOLObject
+    from collections.abc import Iterable
+    from datetime import datetime
+
 
 class Association(Identified):
     # The agent property is REQUIRED and MUST contain a URI
     # that refers to an Agent object.
+    agent: Reference
+    roles: URIList
+    plan: Reference
+
     agent = None
 
     # The role property is REQUIRED and MUST contain a URI that refers
@@ -22,9 +37,14 @@ class Association(Identified):
     # The plan property is OPTIONAL and contains a URI that refers to a Plan.
     plan = None
 
-    def __init__(self, uri=URIRef("example"), agent=None,
-                 role=None, version=VERSION_STRING,
-                 type_uri=PROVO_ASSOCIATION):
+    def __init__(
+        self,
+        uri: str = URIRef('example'),
+        agent: str | SBOLObject | None = None,
+        role: str | Iterable[str] | None = None,
+        version: str = VERSION_STRING,
+        type_uri: str = PROVO_ASSOCIATION,
+    ) -> None:
         """Constructor.
 
         :param uri: A full URI including a scheme, namespace, and identifier.
@@ -38,18 +58,16 @@ class Association(Identified):
         derived from this one.
         """
         super().__init__(type_uri, uri, version)
-        self.agent = ReferencedObject(self, PROVO_AGENT_PROPERTY, PROVO_AGENT,
-                                      '1', '1', [], agent)
-        self.roles = URIProperty(self, PROVO_HAD_ROLE, '1', '*', [], role)
-        self.plan = ReferencedObject(self, PROVO_HAD_PLAN, PROVO_PLAN,
-                                     '0', '1', [])
+        setattr(self, "agent", ReferencedObject(self, PROVO_AGENT_PROPERTY, PROVO_AGENT, '1', '1', [], agent))
+        setattr(self, "roles", URIProperty(self, PROVO_HAD_ROLE, '1', '*', [], role))
+        setattr(self, "plan", ReferencedObject(self, PROVO_HAD_PLAN, PROVO_PLAN, '0', '1', []))
 
-    def addRole(self, new_role):
+    def addRole(self, new_role: str) -> None:
         val = self.roles
         val.append(new_role)
         self.roles = val
 
-    def removeRole(self, index=0):
+    def removeRole(self, index: int = 0) -> None:
         val = self.roles
         del val[index]
         self.roles = val
@@ -58,6 +76,9 @@ class Association(Identified):
 class Usage(Identified):
     # The entity property is REQUIRED and MUST contain a URI
     # which MAY refer to an SBOL Identified object.
+    entity: str | None
+    roles: URIList
+
     _entity = None
 
     # The role property is REQUIRED and MAY contain a URI
@@ -65,9 +86,14 @@ class Usage(Identified):
     # the usage of an entity referenced by the entity property.
     _roles = None
 
-    def __init__(self, uri=URIRef("example"), entity=None,
-                 role=None, version=VERSION_STRING,
-                 type_uri=PROVO_USAGE):
+    def __init__(
+        self,
+        uri: str = URIRef('example'),
+        entity: str | None = None,
+        role: str | Iterable[str] | None = None,
+        version: str = VERSION_STRING,
+        type_uri: str = PROVO_USAGE,
+    ) -> None:
         """Constructor.
 
         :param uri: A full URI including a scheme, namespace, and identifier.
@@ -80,15 +106,15 @@ class Usage(Identified):
         :param type: The RDF type for an extension class derived from this one.
         """
         super().__init__(type_uri, uri, version)
-        self.entity = URIProperty(self, PROVO_ENTITY, '1', '1', [], entity)
-        self.roles = URIProperty(self, PROVO_HAD_ROLE, '1', '*', [], role)
+        setattr(self, "entity", URIProperty(self, PROVO_ENTITY, '1', '1', [], entity))
+        setattr(self, "roles", URIProperty(self, PROVO_HAD_ROLE, '1', '*', [], role))
 
-    def addRole(self, new_role):
+    def addRole(self, new_role: str) -> None:
         val = self.roles
         val.append(new_role)
         self.roles = val
 
-    def removeRole(self, index=0):
+    def removeRole(self, index: int = 0) -> None:
         val = self.roles
         del val[index]
         self.roles = val
@@ -99,8 +125,12 @@ class Agent(TopLevel):
     These agents should be annotated with additional information,
     such as software version needed to be able to run the same software again.
     """
-    def __init__(self, uri=URIRef("example"), version=VERSION_STRING,
-                 type_uri=PROVO_AGENT):
+    def __init__(
+        self,
+        uri: str = URIRef('example'),
+        version: str = VERSION_STRING,
+        type_uri: str = PROVO_AGENT,
+    ) -> None:
         """Constructor.
 
         :param uri: A full URI including a scheme, namespace, and identifier.
@@ -113,8 +143,12 @@ class Agent(TopLevel):
 
 
 class Plan(TopLevel):
-    def __init__(self, uri=URIRef("example"), version=VERSION_STRING,
-                 type_uri=PROVO_PLAN):
+    def __init__(
+        self,
+        uri: str = URIRef('example'),
+        version: str = VERSION_STRING,
+        type_uri: str = PROVO_PLAN,
+    ) -> None:
         """Constructor.
 
         :param uri: A full URI including a scheme, namespace, and identifier.
@@ -141,6 +175,17 @@ class Activity(TopLevel):
     linked together using the wasInformedBy relationship
     to provide dependency without explicitly specifying start and end times.
     """
+
+    plan: Plan | None
+    agent: Reference
+    types: str | None
+    startedAtTime: datetime | None
+    endedAtTime: datetime | None
+    wasInformedBy: ReferenceList
+    usages: OwnedCollection[Usage]
+    associations: OwnedCollection[Association]
+    associated: Identified | None
+
     _startedAtTime = None
 
     # The endedAtTime property is OPTIONAL and contains a dateTime
@@ -167,8 +212,13 @@ class Activity(TopLevel):
     # synced with the Association::plan property.
     plan = None
 
-    def __init__(self, uri=URIRef("example"), action_type="",
-                 version=VERSION_STRING, type_uri=PROVO_ACTIVITY):
+    def __init__(
+        self,
+        uri: str = URIRef('example'),
+        action_type: str = '',
+        version: str = VERSION_STRING,
+        type_uri: str = PROVO_ACTIVITY,
+    ) -> None:
         """Constructor
 
         :param uri: A full URI including a scheme, namespace, and identifier.
@@ -181,18 +231,17 @@ class Activity(TopLevel):
         derived from this one.
         """
         super().__init__(type_uri, uri, version)
-        self.plan = OwnedObject(self, PROVO_PLAN, Plan,
-                                '0', '1', [validation.libsbol_rule_22])
-        self.agent = ReferencedObject(self, PROVO_AGENT, Agent,
-                                      '0', '1', [validation.libsbol_rule_22])
-        self.types = URIProperty(self, SBOL_TYPES, '0', '1', [])
-        self.startedAtTime = DateTimeProperty(self, PROVO_STARTED_AT_TIME,
-                                              '0', '1', [])
-        self.endedAtTime = DateTimeProperty(self, PROVO_ENDED_AT_TIME,
-                                            '0', '1', [])
-        self.wasInformedBy = ReferencedObject(self, PROVO_WAS_INFORMED_BY,
-                                              PROVO_ACTIVITY, '0', '*', [])
-        self.usages = OwnedObject(self, PROVO_QUALIFIED_USAGE, Usage,
-                                  '0', '*', [])
-        self.associations = OwnedObject(self, PROVO_QUALIFIED_ASSOCIATION,
-                                        Association, '0', '*', [])
+        setattr(self, "plan", OwnedObject(self, PROVO_PLAN, Plan, '0', '1', [validation.libsbol_rule_22]))
+        setattr(
+            self, "agent", ReferencedObject(self, PROVO_AGENT, Agent, '0', '1', [validation.libsbol_rule_22]),
+        )
+        setattr(self, "types", URIProperty(self, SBOL_TYPES, '0', '1', []))
+        setattr(self, "startedAtTime", DateTimeProperty(self, PROVO_STARTED_AT_TIME, '0', '1', []))
+        setattr(self, "endedAtTime", DateTimeProperty(self, PROVO_ENDED_AT_TIME, '0', '1', []))
+        setattr(
+            self, "wasInformedBy", ReferencedObject(self, PROVO_WAS_INFORMED_BY, PROVO_ACTIVITY, '0', '*', []),
+        )
+        setattr(self, "usages", OwnedObject(self, PROVO_QUALIFIED_USAGE, Usage, '0', '*', []))
+        setattr(
+            self, "associations", OwnedObject(self, PROVO_QUALIFIED_ASSOCIATION, Association, '0', '*', []),
+        )

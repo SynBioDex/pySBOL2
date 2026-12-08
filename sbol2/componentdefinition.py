@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import posixpath
 from typing import Union
 
@@ -13,6 +15,15 @@ from .sequence import Sequence
 from .sequenceannotation import SequenceAnnotation
 from .sequenceconstraint import SequenceConstraint
 
+from typing import TYPE_CHECKING
+
+
+if TYPE_CHECKING:
+    from ._typing import OwnedCollection, ReferenceList, URIList
+    from .document import Document
+    from collections.abc import Callable, Iterable
+    from typing import Never
+
 
 class ComponentDefinition(TopLevel):
     """
@@ -25,6 +36,13 @@ class ComponentDefinition(TopLevel):
     any other entity that is part of a design,
     such as small molecules, proteins, and complexes.
     """
+
+    types: URIList
+    roles: URIList
+    sequences: ReferenceList
+    sequenceAnnotations: OwnedCollection[SequenceAnnotation]
+    components: OwnedCollection[Component]
+    sequenceConstraints: OwnedCollection[SequenceConstraint]
 
     # The types property is a REQUIRED set of URIs that specifies
     # the category of biochemical or physical entity
@@ -96,10 +114,13 @@ class ComponentDefinition(TopLevel):
 
     sequenceConstraints = None  # OwnedObject<SequenceConstraint>
 
-    def __init__(self, uri=URIRef("example"),
-                 component_type=URIRef(BIOPAX_DNA),
-                 version=VERSION_STRING,
-                 type_uri=SBOL_COMPONENT_DEFINITION):
+    def __init__(
+        self,
+        uri: str = URIRef('example'),
+        component_type: str = URIRef(BIOPAX_DNA),
+        version: str = VERSION_STRING,
+        type_uri: str = SBOL_COMPONENT_DEFINITION,
+    ) -> None:
         """Construct a ComponentDefinition.
 
         :param uri: A full URI including a scheme, namespace, and identifier.
@@ -116,26 +137,40 @@ class ComponentDefinition(TopLevel):
         derived from this one
         """
         super().__init__(type_uri, uri, version)
-        self.types = URIProperty(self, SBOL_TYPES,
-                                 '1', '*', None, component_type)
-        self.roles = URIProperty(self, SBOL_ROLES,
-                                 '0', '*', None)
-        self.sequences = ReferencedObject(self, SBOL_SEQUENCE_PROPERTY,
-                                          SBOL_SEQUENCE, '0', '*', None)
-        self.sequenceAnnotations = OwnedObject(self, SBOL_SEQUENCE_ANNOTATIONS,
-                                               SequenceAnnotation,
-                                               '0', '*', None)
-        self.components = OwnedObject(self, SBOL_COMPONENTS, Component,
-                                      '0', '*', None)
-        self.sequenceConstraints = OwnedObject(self, SBOL_SEQUENCE_CONSTRAINTS,
-                                               SequenceConstraint,
-                                               '0', '*', None)
+        setattr(self, "types", URIProperty(self, SBOL_TYPES, '1', '*', None, component_type))
+        setattr(self, "roles", URIProperty(self, SBOL_ROLES, '0', '*', None))
+        setattr(
+            self, "sequences", ReferencedObject(self, SBOL_SEQUENCE_PROPERTY, SBOL_SEQUENCE, '0', '*', None),
+        )
+        setattr(
+            self, "sequenceAnnotations",
+            OwnedObject(
+                self,
+                SBOL_SEQUENCE_ANNOTATIONS,
+                SequenceAnnotation,
+                '0',
+                '*',
+                None,
+            ),
+        )
+        setattr(self, "components", OwnedObject(self, SBOL_COMPONENTS, Component, '0', '*', None))
+        setattr(
+            self, "sequenceConstraints",
+            OwnedObject(
+                self,
+                SBOL_SEQUENCE_CONSTRAINTS,
+                SequenceConstraint,
+                '0',
+                '*',
+                None,
+            ),
+        )
         # This caches a sequence object so that it can be added
         # to a document later
         self._sequence_cache: Union[Sequence, None] = None
 
     @property
-    def sequence(self):
+    def sequence(self) -> Sequence | None:
         seqs = self.sequences
         if not seqs:
             return None
@@ -156,7 +191,7 @@ class ComponentDefinition(TopLevel):
             return None
 
     @sequence.setter
-    def sequence(self, sequence: Union[Sequence, None]):
+    def sequence(self, sequence: Sequence | None) -> None:
         if not sequence:
             # Unsetting the sequence
             self.sequences = None
@@ -187,27 +222,32 @@ class ComponentDefinition(TopLevel):
                 else:
                     raise
 
-    def addType(self, new_type):
+    def addType(self, new_type: str) -> None:
         val = self.types
         val.append(new_type)
         self.types = val
 
-    def removeType(self, index=0):
+    def removeType(self, index: int = 0) -> None:
         val = self.types
         del val[index]
         self.types = val
 
-    def addRole(self, new_role):
+    def addRole(self, new_role: str) -> None:
         val = self.roles
         val.append(new_role)
         self.roles = val
 
-    def removeRole(self, index=0):
+    def removeRole(self, index: int = 0) -> None:
         val = self.roles
         del val[index]
         self.roles = val
 
-    def assemble(self, component_list, assembly_method=None, doc=None):
+    def assemble(
+        self,
+        component_list: Iterable[ComponentDefinition | str],
+        assembly_method: Callable[[list[ComponentDefinition]], list[ComponentDefinition]] | None = None,
+        doc: Document | None = None,
+    ) -> list[ComponentDefinition]:
         """Assembles ComponentDefinitions into an abstraction hierarchy.
 
         The resulting data structure is a partial design,
@@ -301,8 +341,12 @@ class ComponentDefinition(TopLevel):
             instance_list.append(c)
         return component_list
 
-    def assemblePrimaryStructure(self, primary_structure, assembly_method=None,
-                                 doc=None):
+    def assemblePrimaryStructure(
+        self,
+        primary_structure: Iterable[ComponentDefinition | str],
+        assembly_method: Callable[[list[ComponentDefinition]], list[ComponentDefinition]] | None = None,
+        doc: Document | None = None,
+    ) -> None:
         """Assembles ComponentDefinition into a linear primary structure.
 
         The resulting data structure is a partial design,
@@ -361,7 +405,10 @@ class ComponentDefinition(TopLevel):
             sc.object = downstream
             sc.restriction = SBOL_RESTRICTION_PRECEDES
 
-    def compile(self, assembly_method=None):
+    def compile(
+        self,
+        assembly_method: Callable[[list[ComponentDefinition]], list[ComponentDefinition]] | None = None,
+    ) -> str | None:
         """Compiles an abstraction hierarchy of ComponentDefinitions
         into a nucleotide sequence.
 
@@ -384,7 +431,7 @@ class ComponentDefinition(TopLevel):
 
         return self.sequence.compile(assembly_method=assembly_method)
 
-    def updateSequence(self, composite_sequence=""):
+    def updateSequence(self, composite_sequence: str = '') -> None:
         """Assemble a parent ComponentDefinition's Sequence
         from its subcomponent Sequences.
 
@@ -393,7 +440,7 @@ class ComponentDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def getInSequentialOrder(self):
+    def getInSequentialOrder(self) -> list[Component]:
         """Get the primary sequence of a design in terms of its sequentially ordered
         Components.
 
@@ -401,7 +448,7 @@ class ComponentDefinition(TopLevel):
         """
         return self.getPrimaryStructureComponents()
 
-    def hasUpstreamComponent(self, component):
+    def hasUpstreamComponent(self, component: Component) -> bool:
         """Checks if the specified Component has a Component upstream
         in linear arrangement on the DNA strand.
 
@@ -420,7 +467,7 @@ class ComponentDefinition(TopLevel):
                     return True
             return False
 
-    def getUpstreamComponent(self, component):
+    def getUpstreamComponent(self, component: Component) -> Component:
         """Get the upstream component.
 
         :param component: A Component in this ComponentDefinition.
@@ -441,7 +488,7 @@ class ComponentDefinition(TopLevel):
                         'This component has no upstream '
                         'component. Use hasUpstreamComponent to catch this error')
 
-    def hasDownstreamComponent(self, component):
+    def hasDownstreamComponent(self, component: Component) -> bool:
         """Checks if the specified Component has a Component downstream
         in linear arrangement on the DNA strand.
 
@@ -460,7 +507,7 @@ class ComponentDefinition(TopLevel):
                     return True
             return False
 
-    def getDownstreamComponent(self, component):
+    def getDownstreamComponent(self, component: Component) -> Component:
         """Get the downstream component.
 
         :param current_component: A Component in this ComponentDefinition.
@@ -481,7 +528,7 @@ class ComponentDefinition(TopLevel):
                         'This component has no downstream '
                         'component. Use hasDownstreamComponent to catch this error')
 
-    def deleteDownstreamComponent(self, upstream_component):
+    def deleteDownstreamComponent(self, upstream_component: Component) -> None:
         if not Config.getOption(ConfigOptions.SBOL_COMPLIANT_URIS):
             raise ValueError('SBOL-compliant URIs must be enabled to use this method')
         if upstream_component.identity not in self.components:
@@ -518,7 +565,7 @@ class ComponentDefinition(TopLevel):
                 upstream_sequence_constraint.object = \
                     downstream_sequence_constraint.object
 
-    def deleteUpstreamComponent(self, downstream_component):
+    def deleteUpstreamComponent(self, downstream_component: Component) -> None:
         if not Config.getOption(ConfigOptions.SBOL_COMPLIANT_URIS):
             raise ValueError('SBOL-compliant URIs must be enabled to use this method')
         if downstream_component.identity not in self.components:
@@ -551,7 +598,7 @@ class ComponentDefinition(TopLevel):
                 upstream_sequence_constraint.object = \
                     downstream_sequence_constraint.object
 
-    def insertUpstreamComponent(self, downstream, insert):
+    def insertUpstreamComponent(self, downstream: Component, insert: ComponentDefinition) -> None:
         if not Config.getOption(ConfigOptions.SBOL_COMPLIANT_URIS):
             raise ValueError('SBOL-compliant URIs must be enabled to use this method')
         if not self.doc:
@@ -619,7 +666,7 @@ class ComponentDefinition(TopLevel):
         if target_constraint:
             target_constraint.object = c_insert.identity
 
-    def insertDownstreamComponent(self, upstream, insert):
+    def insertDownstreamComponent(self, upstream: Component, insert: ComponentDefinition) -> None:
         if not Config.getOption(ConfigOptions.SBOL_COMPLIANT_URIS):
             raise ValueError('SBOL-compliant URIs must be enabled to use this method')
         if not self.doc:
@@ -687,7 +734,7 @@ class ComponentDefinition(TopLevel):
         if target_constraint:
             target_constraint.object = c_insert.identity
 
-    def getFirstComponent(self):
+    def getFirstComponent(self) -> Component:
         """Gets the first Component in a linear sequence.
 
         :return: The first component in sequential order.
@@ -707,7 +754,7 @@ class ComponentDefinition(TopLevel):
             next_component = self.getUpstreamComponent(next_component)
         return next_component
 
-    def getLastComponent(self):
+    def getLastComponent(self) -> Component:
         """Gets the last Component in a linear sequence.
 
         :return: The last component in sequential order.
@@ -727,7 +774,11 @@ class ComponentDefinition(TopLevel):
             next_component = self.getDownstreamComponent(next_component)
         return next_component
 
-    def applyToComponentHierarchy(self, callback=None, user_data=None):
+    def applyToComponentHierarchy(
+        self,
+        callback: Callable[[ComponentDefinition, object], object] | None = None,
+        user_data: object = None,
+    ) -> None:
         """Perform an operation on every Component in a structurally-linked
         hierarchy of Components by applying a callback function.
         If no callback is specified, the default behavior is to return
@@ -740,7 +791,7 @@ class ComponentDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def getPrimaryStructureComponents(self):
+    def getPrimaryStructureComponents(self) -> list[Component]:
         """Get the primary sequence of a design in terms of its sequentially ordered
         Components.
 
@@ -765,7 +816,7 @@ class ComponentDefinition(TopLevel):
                 subcomponents.append(c_next)
         return subcomponents
 
-    def getPrimaryStructure(self):
+    def getPrimaryStructure(self) -> list[ComponentDefinition]:
         """Get the primary sequence of a design in terms of its sequentially ordered
         ComponentDefinitions.
 
@@ -778,7 +829,7 @@ class ComponentDefinition(TopLevel):
         component_ids = [c.definition for c in self.getPrimaryStructureComponents()]
         return [self.doc.getComponentDefinition(c) for c in component_ids]
 
-    def insertDownstream(self, target, component_to_insert):
+    def insertDownstream(self, target: Component, component_to_insert: ComponentDefinition) -> None:
         """Insert a Component downstream of another in a primary sequence,
         shifting any adjacent Components downstream as well.
 
@@ -790,7 +841,7 @@ class ComponentDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def insertUpstream(self, target, component_to_insert):
+    def insertUpstream(self, target: Component, component_to_insert: ComponentDefinition) -> None:
         """Insert a Component upstream of another in a primary sequence,
         shifting any adjacent Components upstream as well.
 
@@ -803,7 +854,7 @@ class ComponentDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def addUpstreamFlank(self, target, elements):
+    def addUpstreamFlank(self, target: Component, elements: str) -> None:
         """A useful method when building up SBOL representations
         of natural DNA sequences.
 
@@ -823,7 +874,7 @@ class ComponentDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def addDownstreamFlank(self, target, elements):
+    def addDownstreamFlank(self, target: Component, elements: str) -> None:
         """A useful method when building up SBOL representations
         of natural DNA sequences.
 
@@ -844,7 +895,7 @@ class ComponentDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def isRegular(self, msg=None):
+    def isRegular(self, msg: str | None = None) -> Never:
         """Use this diagnose an irregular design.
 
         Recursively checks if this ComponentDefinition
@@ -858,7 +909,7 @@ class ComponentDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def isComplete(self, msg=None):
+    def isComplete(self, msg: str | None = None) -> Never:
         """Use this diagnose an incomplete design.
 
         Recursively checks if this ComponentDefinition defines
@@ -870,7 +921,7 @@ class ComponentDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def disassemble(self, range_start=1):
+    def disassemble(self, range_start: int = 1) -> None:
         """Instantiates a Component for every SequenceAnnotation
 
          When converting from a flat GenBank file to a flat SBOL file,
@@ -883,7 +934,7 @@ class ComponentDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def linearize(self, components=None):
+    def linearize(self, components: Iterable[Component] | None = None) -> Never:
         """
         TODO document
 
@@ -893,7 +944,7 @@ class ComponentDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def build(self):
+    def build(self) -> Never:
         """
         TODO document
 
@@ -901,7 +952,7 @@ class ComponentDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def participate(self, species):
+    def participate(self, species: ComponentDefinition) -> Never:
         """A convenience method that assigns a component to participate
         in a biochemical reaction.
 
@@ -914,10 +965,15 @@ class ComponentDefinition(TopLevel):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def getTypeURI(self):
+    def getTypeURI(self) -> str:
         return SBOL_COMPONENT_DEFINITION
 
-    def integrateAtBaseCoordinate(self, target_cd, insert_cd, base_coordinate):
+    def integrateAtBaseCoordinate(
+        self,
+        target_cd: ComponentDefinition,
+        insert_cd: ComponentDefinition,
+        base_coordinate: int,
+    ) -> str:
         """
         Construct SBOL representing a genetic insert. Inserts insert_cd
         into self at base_coordinate.

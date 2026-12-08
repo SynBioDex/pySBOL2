@@ -1,31 +1,39 @@
+from __future__ import annotations
+
 import re
 
 from .sbolerror import SBOLError, SBOLErrorCode
 
+from typing import TYPE_CHECKING
 
-def is_alphanumeric_or_underscore(c):
+
+if TYPE_CHECKING:
+    from .object import SBOLObject
+
+
+def is_alphanumeric_or_underscore(c: str) -> bool:
     return c.isalnum() or c == '_'
 
 
-def is_not_alphanumeric_or_underscore(c):
+def is_not_alphanumeric_or_underscore(c: str) -> bool:
     return not is_alphanumeric_or_underscore(c)
 
 
-def sbolRule10101(sbol_obj, arg):
+def sbolRule10101(sbol_obj: SBOLObject, arg: object) -> None:
     """An SBOL document MUST declare the use of the following XML namespace:
     http://sbols.org/v2#."""
     # TODO
     raise NotImplementedError("Not yet implemented")
 
 
-def sbolRule10102(sbol_obj, arg):
+def sbolRule10102(sbol_obj: SBOLObject, arg: object) -> None:
     """An SBOL document MUST declare the use of the following XML namespace:
     http://www.w3.org/1999/02/22-rdf-syntax-ns#."""
     # TODO
     raise NotImplementedError("Not yet implemented")
 
 
-def sbol_rule_10202(sbol_obj, arg):
+def sbol_rule_10202(sbol_obj: SBOLObject, arg: object) -> None:
     """The identity property of an Identified object
     MUST be globally unique."""
     if not hasattr(sbol_obj, 'identity'):
@@ -38,7 +46,7 @@ def sbol_rule_10202(sbol_obj, arg):
 # The displayId property of an Identified object is OPTIONAL
 # and MAY contain a String that MUST be composed of only alphanumeric or
 # underscore characters and MUST NOT begin with a digit.
-def sbol_rule_10204(sbol_obj, arg):
+def sbol_rule_10204(sbol_obj: SBOLObject, arg: object) -> None:
     """The displayId property of an Identified object is OPTIONAL and MAY
     contain a String that MUST be composed of only alphanumeric or underscore
     characters and MUST NOT begin with a digit.
@@ -57,12 +65,12 @@ def sbol_rule_10204(sbol_obj, arg):
 # is cyclical.
 
 
-def libsbol_rule_1(sbol_obj, arg):
+def libsbol_rule_1(sbol_obj: SBOLObject, arg: object) -> None:
     """Print a test message"""
     print("Testing internal validation rules")
 
 
-def libsbol_rule_2(sbol_obj, arg):
+def libsbol_rule_2(sbol_obj: SBOLObject, arg: object) -> None:
     """Validate XSD date-time format"""
     # Implementation note: re.match only matches the beginning
     # part of the string; re.search returns True if any part of the string
@@ -89,77 +97,77 @@ def libsbol_rule_2(sbol_obj, arg):
                         "For example 2016-03-16T20:12:00Z")
 
 
-def libsbol_rule_3(sbol_obj, arg):
+def libsbol_rule_3(sbol_obj: SBOLObject, arg: object) -> None:
     raise NotImplementedError("Not yet implemented")
 
 
-def libsbol_rule_4(sbol_obj, arg):
+def libsbol_rule_4(sbol_obj: SBOLObject, arg: object) -> None:
     raise NotImplementedError("Not yet implemented")
 
 
-def libsbol_rule_5(sbol_obj, arg):
+def libsbol_rule_5(sbol_obj: SBOLObject, arg: object) -> None:
     raise NotImplementedError("Not yet implemented")
 
 
-def libsbol_rule_6(sbol_obj, arg):
+def libsbol_rule_6(sbol_obj: SBOLObject, arg: object) -> None:
     raise NotImplementedError("Not yet implemented")
 
 
-def libsbol_rule_8(sbol_obj, arg):
+def libsbol_rule_8(sbol_obj: SBOLObject, arg: object) -> None:
     raise NotImplementedError("Not yet implemented")
 
 
-def libsbol_rule_9(sbol_obj, arg):
+def libsbol_rule_9(sbol_obj: SBOLObject, arg: object) -> None:
     raise NotImplementedError("Not yet implemented")
 
 
-def libsbol_rule_10(sbol_obj, arg):
+def libsbol_rule_10(sbol_obj: SBOLObject, arg: object) -> None:
     raise NotImplementedError("Not yet implemented")
 
 
-def libsbol_rule_11(sbol_obj, arg):
+def libsbol_rule_11(sbol_obj: SBOLObject, arg: object) -> None:
     # raise NotImplementedError("Not yet implemented")
     pass
 
 
-def libsbol_rule_12(sbol_obj, arg):
+def libsbol_rule_12(sbol_obj: SBOLObject, arg: object) -> None:
     # raise NotImplementedError("Not yet implemented")
     pass
 
 
-def libsbol_rule_13(sbol_obj, arg):
+def libsbol_rule_13(sbol_obj: SBOLObject, arg: object) -> None:
     # raise NotImplementedError("Not yet implemented")
     pass
 
 
-def libsbol_rule_14(sbol_obj, arg):
+def libsbol_rule_14(sbol_obj: SBOLObject, arg: object) -> None:
     # raise NotImplementedError("Not yet implemented")
     pass
 
 
-def libsbol_rule_15(sbol_obj, arg):
+def libsbol_rule_15(sbol_obj: SBOLObject, arg: object) -> None:
     raise NotImplementedError("Not yet implemented")
 
 
-def libsbol_rule_16(sbol_obj, arg):
+def libsbol_rule_16(sbol_obj: SBOLObject, arg: object) -> None:
     # raise NotImplementedError("Not yet implemented")
     pass
 
 
-def libsbol_rule_17(sbol_obj, arg):
+def libsbol_rule_17(sbol_obj: SBOLObject, arg: object) -> None:
     # raise NotImplementedError("Not yet implemented")
     pass
 
 
-def libsbol_rule_18(sbol_obj, arg):
+def libsbol_rule_18(sbol_obj: SBOLObject, arg: object) -> None:
     # raise NotImplementedError("Not yet implemented")
     pass
 
 
-def libsbol_rule_22(sbol_obj, arg):
+def libsbol_rule_22(sbol_obj: SBOLObject, arg: object) -> None:
     # raise NotImplementedError("Not yet implemented")
     pass
 
 
-def libsbol_rule_24(sbol_obj, arg):
+def libsbol_rule_24(sbol_obj: SBOLObject, arg: object) -> None:
     raise NotImplementedError("Not yet implemented")

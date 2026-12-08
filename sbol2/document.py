@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import collections.abc
 import logging
 import os
@@ -47,6 +49,17 @@ from .uridict import URIDict
 from .validator import do_validation  # local libSBOLj wrapper
 
 import requests
+
+from typing import TYPE_CHECKING
+
+
+if TYPE_CHECKING:
+    from ._typing import OwnedCollection, URIList
+    from collections.abc import Iterable
+    from os import PathLike
+    from rdflib import Graph
+    from rdflib.term import Node
+    from typing import Never, Self
 
 Config.SBOL_DATA_MODEL_REGISTER = {
     URIRef(UNDEFINED): SBOLObject,
@@ -99,7 +112,34 @@ class Document(Identified):
     to populate it with SBOL objects representing design elements.
     """
 
-    def __init__(self, filename=None):
+    designs: OwnedCollection[Design]
+    builds: OwnedCollection[Build]
+    tests: OwnedCollection[Test]
+    analyses: OwnedCollection[Analysis]
+    componentDefinitions: OwnedCollection[ComponentDefinition]
+    moduleDefinitions: OwnedCollection[ModuleDefinition]
+    models: OwnedCollection[Model]
+    sequences: OwnedCollection[Sequence]
+    collections: OwnedCollection[Collection]
+    activities: OwnedCollection[Activity]
+    plans: OwnedCollection[Plan]
+    agents: OwnedCollection[Agent]
+    attachments: OwnedCollection[Attachment]
+    combinatorialderivations: OwnedCollection[CombinatorialDerivation]
+    implementations: OwnedCollection[Implementation]
+    sampleRosters: OwnedCollection[SampleRoster]
+    experiments: OwnedCollection[Experiment]
+    experimentalData: OwnedCollection[ExperimentalData]
+    citations: URIList
+    keywords: URIList
+    graph: Graph
+    objectCache: dict[str, SBOLObject]
+    SBOLObjects: URIDict[SBOLObject]
+    resource_namespaces: set[str]
+    current_obj: int
+    owned_objects_list: list[SBOLObject]
+
+    def __init__(self, filename: str | PathLike[str] | None = None) -> None:
         """
         Construct a document.
 
@@ -121,61 +161,74 @@ class Document(Identified):
 
         self._namespaces = {}
         self.resource_namespaces = set()
-        self.designs = OwnedObject(self, SYSBIO_DESIGN, Design,
-                                   '0', '*', [validation.libsbol_rule_11])
-        self.builds = OwnedObject(self, SYSBIO_BUILD, Build,
-                                  '0', '*', [validation.libsbol_rule_12])
-        self.tests = OwnedObject(self, SYSBIO_TEST, Test,
-                                 '0', '*', [validation.libsbol_rule_13])
-        self.analyses = OwnedObject(self, SYSBIO_ANALYSIS, Analysis,
-                                    '0', '*', [validation.libsbol_rule_14])
-        self.componentDefinitions = OwnedObject(self,
-                                                SBOL_COMPONENT_DEFINITION,
-                                                ComponentDefinition,
-                                                '0', '*', None)
-        self.moduleDefinitions = OwnedObject(self,
-                                             SBOL_MODULE_DEFINITION,
-                                             ModuleDefinition,
-                                             '0', '*', None)
-        self.models = OwnedObject(self, SBOL_MODEL, Model,
-                                  '0', '*', None)
-        self.sequences = OwnedObject(self, SBOL_SEQUENCE, Sequence,
-                                     '0', '*', None)
-        self.collections = OwnedObject(self, SBOL_COLLECTION, Collection,
-                                       '0', '*', None)
-        self.activities = OwnedObject(self, PROVO_ACTIVITY, Activity,
-                                      '0', '*', None)
-        self.plans = OwnedObject(self, PROVO_PLAN, Plan,
-                                 '0', '*', None)
-        self.agents = OwnedObject(self, PROVO_AGENT, Agent,
-                                  '0', '*', None)
-        self.attachments = OwnedObject(self, SBOL_ATTACHMENT, Attachment,
-                                       '0', '*', None)
-        self.combinatorialderivations = OwnedObject(self,
-                                                    SBOL_COMBINATORIAL_DERIVATION,
-                                                    CombinatorialDerivation,
-                                                    '0', '*', None)
-        self.implementations = OwnedObject(self, SBOL_IMPLEMENTATION,
-                                           Implementation,
-                                           '0', '*', None)
-        self.sampleRosters = OwnedObject(self, SYSBIO_SAMPLE_ROSTER,
-                                         SampleRoster,
-                                         '0', '*', [validation.libsbol_rule_16])
-        self.experiments = OwnedObject(self, SBOL_EXPERIMENT, Experiment,
-                                       '0', '*', None)
-        self.experimentalData = OwnedObject(self, SBOL_EXPERIMENTAL_DATA,
-                                            ExperimentalData,
-                                            '0', '*', None)
-        self.citations = URIProperty(self, PURL_URI + "bibliographicCitation",
-                                     '0', '*', None)
-        self.keywords = URIProperty(self, PURL_URI + "elements/1.1/subject",
-                                    '0', '*', None)
+        setattr(
+            self, "designs", OwnedObject(self, SYSBIO_DESIGN, Design, '0', '*', [validation.libsbol_rule_11]),
+        )
+        setattr(
+            self, "builds", OwnedObject(self, SYSBIO_BUILD, Build, '0', '*', [validation.libsbol_rule_12]),
+        )
+        setattr(self, "tests", OwnedObject(self, SYSBIO_TEST, Test, '0', '*', [validation.libsbol_rule_13]))
+        setattr(
+            self, "analyses", OwnedObject(self, SYSBIO_ANALYSIS, Analysis, '0', '*', [validation.libsbol_rule_14]),
+        )
+        setattr(
+            self, "componentDefinitions",
+            OwnedObject(
+                self,
+                SBOL_COMPONENT_DEFINITION,
+                ComponentDefinition,
+                '0',
+                '*',
+                None,
+            ),
+        )
+        setattr(
+            self, "moduleDefinitions", OwnedObject(self, SBOL_MODULE_DEFINITION, ModuleDefinition, '0', '*', None),
+        )
+        setattr(self, "models", OwnedObject(self, SBOL_MODEL, Model, '0', '*', None))
+        setattr(self, "sequences", OwnedObject(self, SBOL_SEQUENCE, Sequence, '0', '*', None))
+        setattr(self, "collections", OwnedObject(self, SBOL_COLLECTION, Collection, '0', '*', None))
+        setattr(self, "activities", OwnedObject(self, PROVO_ACTIVITY, Activity, '0', '*', None))
+        setattr(self, "plans", OwnedObject(self, PROVO_PLAN, Plan, '0', '*', None))
+        setattr(self, "agents", OwnedObject(self, PROVO_AGENT, Agent, '0', '*', None))
+        setattr(self, "attachments", OwnedObject(self, SBOL_ATTACHMENT, Attachment, '0', '*', None))
+        setattr(
+            self, "combinatorialderivations",
+            OwnedObject(
+                self,
+                SBOL_COMBINATORIAL_DERIVATION,
+                CombinatorialDerivation,
+                '0',
+                '*',
+                None,
+            ),
+        )
+        setattr(
+            self, "implementations", OwnedObject(self, SBOL_IMPLEMENTATION, Implementation, '0', '*', None),
+        )
+        setattr(
+            self, "sampleRosters",
+            OwnedObject(
+                self,
+                SYSBIO_SAMPLE_ROSTER,
+                SampleRoster,
+                '0',
+                '*',
+                [validation.libsbol_rule_16],
+            ),
+        )
+        setattr(self, "experiments", OwnedObject(self, SBOL_EXPERIMENT, Experiment, '0', '*', None))
+        setattr(
+            self, "experimentalData", OwnedObject(self, SBOL_EXPERIMENTAL_DATA, ExperimentalData, '0', '*', None),
+        )
+        setattr(self, "citations", URIProperty(self, PURL_URI + 'bibliographicCitation', '0', '*', None))
+        setattr(self, "keywords", URIProperty(self, PURL_URI + 'elements/1.1/subject', '0', '*', None))
         # I am my own document
         self.doc = self
         if filename is not None:
             self.read(filename)
 
-    def compare(self, other):
+    def compare(self, other: object) -> bool:
         # Let the super class do the bulk of the comparison. Super
         # compares owned objects and properties.
         if not super().compare(other):
@@ -184,27 +237,27 @@ class Document(Identified):
             return False
         return True
 
-    def addCitation(self, new_citation):
+    def addCitation(self, new_citation: str) -> None:
         val = self.citations
         val.append(new_citation)
         self.citations = val
 
-    def removeCitation(self, index=0):
+    def removeCitation(self, index: int = 0) -> None:
         val = self.citations
         del val[index]
         self.citations = val
 
-    def addKeyword(self, new_keyword):
+    def addKeyword(self, new_keyword: str) -> None:
         val = self.keywords
         val.append(new_keyword)
         self.keywords = val
 
-    def removeKeyword(self, index=0):
+    def removeKeyword(self, index: int = 0) -> None:
         val = self.keywords
         del val[index]
         self.keywords = val
 
-    def add(self, sbol_obj):
+    def add(self, sbol_obj: SBOLObject) -> None:
         """
         Register an object in the Document.
 
@@ -238,11 +291,11 @@ class Document(Identified):
                     if child_obj.doc != self:
                         self.add(child_obj)
 
-    def add_list(self, sbol_objs):
+    def add_list(self, sbol_objs: Iterable[SBOLObject]) -> None:
         for obj in sbol_objs:
             self.add(obj)
 
-    def addNamespace(self, namespace, prefix):
+    def addNamespace(self, namespace: str, prefix: str) -> None:
         """Add a new namespace to the Document.
 
         :param namespace: The namespace, eg. http://sbols.org/v2#
@@ -257,7 +310,7 @@ class Document(Identified):
         inv_namespace_map[namespace] = prefix
         self._namespaces = {p: ns for ns, p in inv_namespace_map.items()}
 
-    def addComponentDefinition(self, sbol_obj):
+    def addComponentDefinition(self, sbol_obj: ComponentDefinition) -> None:
         """
         Convenience method for adding a component definition.
 
@@ -270,7 +323,7 @@ class Document(Identified):
         else:
             self.add(sbol_obj)
 
-    def addModuleDefinition(self, sbol_obj):
+    def addModuleDefinition(self, sbol_obj: ModuleDefinition) -> None:
         """
         Convenience method for adding a module definition.
 
@@ -283,7 +336,7 @@ class Document(Identified):
         else:
             self.add(sbol_obj)
 
-    def addCollection(self, sbol_obj):
+    def addCollection(self, sbol_obj: Collection) -> None:
         """
         Convenience method for adding a collection.
 
@@ -296,7 +349,7 @@ class Document(Identified):
         else:
             self.add(sbol_obj)
 
-    def addSequence(self, sbol_obj):
+    def addSequence(self, sbol_obj: Sequence) -> None:
         """
         Convenience method for adding a sequence.
 
@@ -305,7 +358,7 @@ class Document(Identified):
         """
         self.add(sbol_obj)
 
-    def addModel(self, sbol_obj):
+    def addModel(self, sbol_obj: Model) -> None:
         """
         Convenience method for adding a model.
 
@@ -314,7 +367,7 @@ class Document(Identified):
         """
         self.add(sbol_obj)
 
-    def addImplementation(self, implementation):
+    def addImplementation(self, implementation: Implementation) -> None:
         """ Convenience method for adding an implementation.
         """
         if isinstance(implementation, collections.abc.Iterable):
@@ -323,7 +376,7 @@ class Document(Identified):
         else:
             self.add(implementation)
 
-    def addAttachment(self, attachment):
+    def addAttachment(self, attachment: Attachment) -> None:
         """Add an attachment to this document.
         """
         if isinstance(attachment, collections.abc.Iterable):
@@ -332,7 +385,7 @@ class Document(Identified):
         else:
             self.add(attachment)
 
-    def create(self, uri):
+    def create(self, uri: str) -> Never:
         """
         Creates another SBOL object derived from TopLevel
         and adds it to the Document.
@@ -348,7 +401,7 @@ class Document(Identified):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def get(self, uri):
+    def get(self, uri: str) -> SBOLObject:
         """ Finds the SBOL object with the given URI.
 
         :param uri: URI of the extension object
@@ -363,7 +416,7 @@ class Document(Identified):
             raise SBOLError(SBOLErrorCode.SBOL_ERROR_NOT_FOUND,
                             f'Object {uri} was not found')
 
-    def getAll(self):
+    def getAll(self) -> Never:
         """
         Retrieve a list of objects from the Document.
 
@@ -371,28 +424,28 @@ class Document(Identified):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def getComponentDefinition(self, uri):
+    def getComponentDefinition(self, uri: str) -> ComponentDefinition:
         # NOTE: I couldn't find this in the original libSBOL source,
         # but they are heavily used in all the unit tests.
         return self.componentDefinitions.get(uri)
 
-    def getModuleDefinition(self, uri):
+    def getModuleDefinition(self, uri: str) -> ModuleDefinition:
         return self.moduleDefinitions.get(uri)
 
-    def getSequence(self, uri):
+    def getSequence(self, uri: str) -> Sequence:
         return self.sequences.get(uri)
 
-    def getModel(self, uri):
+    def getModel(self, uri: str) -> Model:
         return self.models.get(uri)
 
-    def getImplementation(self, uri):
+    def getImplementation(self, uri: str) -> Implementation:
         return self.implementations.get(uri)
 
     def getCollection(self, uri: str) -> Collection:
         return self.collections.get(uri)
 
     # File I/O #
-    def write(self, filename):
+    def write(self, filename: str | PathLike[str]) -> str:
         """
         Serialize all objects in this Document to an RDF/XML file.
 
@@ -413,7 +466,7 @@ class Document(Identified):
                 print(f'Validation request took {t_end - t_start} seconds')
         return result
 
-    def read(self, filename):
+    def read(self, filename: str | PathLike[str]) -> None:
         """
         Read an RDF/XML file and attach the SBOL objects to this Document.
 
@@ -425,7 +478,7 @@ class Document(Identified):
         self.clear()
         self.append(filename, overwrite=False)
 
-    def readString(self, sbol_str):
+    def readString(self, sbol_str: str) -> None:
         """Read an RDF/XML string and attach the SBOL objects to
         this Document.
 
@@ -437,7 +490,7 @@ class Document(Identified):
         self.clear()
         self.appendString(sbol_str, overwrite=False)
 
-    def writeString(self):
+    def writeString(self) -> str:
         """
         Convert data objects in this Document into textual SBOL.
 
@@ -449,7 +502,7 @@ class Document(Identified):
         rdf = SBOL2Serialize.serialize_sboll2(self.graph).decode('utf-8')
         return rdf
 
-    def append(self, filename, overwrite: bool = False):
+    def append(self, filename: str | PathLike[str], overwrite: bool = False) -> None:
         """
         Read an RDF/XML file and attach the SBOL objects to this Document.
 
@@ -463,7 +516,7 @@ class Document(Identified):
         new_graph.parse(filename, format='application/rdf+xml')
         self._append_graph(new_graph, overwrite)
 
-    def appendString(self, sbol_str: str, overwrite: bool = False):
+    def appendString(self, sbol_str: str, overwrite: bool = False) -> None:
         """
         Read an RDF/XML document from a string and attach the SBOL
         objects to this Document.
@@ -516,7 +569,7 @@ class Document(Identified):
         # Load the new graph into the existing document
         self.parse_all()
 
-    def parse_all(self):
+    def parse_all(self) -> None:
         # Parse namespaces
         self.logger.debug("*** Reading in namespaces (graph): ")
         for ns in self.graph.namespaces():
@@ -571,7 +624,7 @@ class Document(Identified):
         # Dress document
         self.dress_document()
 
-    def parse_objects_inner(self, subject, obj):
+    def parse_objects_inner(self, subject: URIRef, obj: URIRef) -> None:
         # Construct the top-level object if we haven't already done so
         # and its type is something we know about.
         if subject not in self.SBOLObjects and obj in Config.SBOL_DATA_MODEL_REGISTER:
@@ -610,7 +663,7 @@ class Document(Identified):
             self.SBOLObjects[new_obj.identity] = new_obj
             new_obj.doc = self
 
-    def parse_properties_inner(self, subject, predicate, obj):
+    def parse_properties_inner(self, subject: URIRef, predicate: URIRef, obj: Node) -> None:
         self.logger.debug('Adding (%r, %r, %r)', subject, predicate, obj)
         found = predicate.rfind('#')
         if found == -1:
@@ -640,7 +693,7 @@ class Document(Identified):
                 msg = msg.format(subject, type(subject))
                 self.logger.debug(msg)
 
-    def find_reference(self, uri):
+    def find_reference(self, uri: str) -> list[SBOLObject]:
         """Find objects that reference the given URI. Returns a list of
         objects. The list will be empty if no references were found.
 
@@ -650,7 +703,7 @@ class Document(Identified):
             references.extend(obj.find_reference(uri))
         return references
 
-    def parse_annotation_objects(self):
+    def parse_annotation_objects(self) -> None:
         """Parse leftover objects from reading and link them up where they
         belong. These are usually extension-type objects.
 
@@ -710,7 +763,7 @@ class Document(Identified):
                     ao_identity_uri = rdflib.URIRef(ao.identity)
                     del self.SBOLObjects[ao_identity_uri]
 
-    def infer_resource_namespaces(self):
+    def infer_resource_namespaces(self) -> None:
         for obj in self.SBOLObjects.values():
             if not isinstance(obj, Identified):
                 continue
@@ -729,17 +782,17 @@ class Document(Identified):
             if uri.endswith(typed_suffix):
                 self.resource_namespaces.add(uri[0:-len(typed_suffix)])
 
-    def dress_document(self):
+    def dress_document(self) -> None:
         self.infer_resource_namespaces()
         # There is a lot more that is done in libSBOL Document::dress_document()
         # TODO: do more of that here
 
-    def convert_ntriples_encoding_to_ascii(self, s):
+    def convert_ntriples_encoding_to_ascii(self, s: str) -> str:
         s.replace("\\\"", "\"")
         s.replace("\\\\", "\\")
         return s
 
-    def request_comparison(self, diff_file):
+    def request_comparison(self, diff_file: str | PathLike[str]) -> None:
         """
         Perform comparison on Documents using the online validation tool.
 
@@ -750,7 +803,7 @@ class Document(Identified):
         """
         raise NotImplementedError("Not yet implemented")
 
-    def clear(self, clear_graph=True):
+    def clear(self, clear_graph: bool = True) -> None:
         """
         Delete all properties and objects in the Document.
 
@@ -771,7 +824,7 @@ class Document(Identified):
         if clear_graph:
             self.graph = rdflib.Graph()  # create a new graph
 
-    def query_repository(self, command):
+    def query_repository(self, command: str) -> None:
         """
 
         :param command:
@@ -780,7 +833,7 @@ class Document(Identified):
         # TODO better docstring
         raise NotImplementedError("Not yet implemented")
 
-    def search_metadata(self, role, type, name, collection):
+    def search_metadata(self, role: str, type: str, name: str, collection: str) -> None:
         """
 
         :param role:
@@ -792,7 +845,7 @@ class Document(Identified):
         # TODO better docstring
         raise NotImplementedError("Not yet implemented")
 
-    def doc_serialize_rdf2xml(self, outfile):
+    def doc_serialize_rdf2xml(self, outfile: str | PathLike[str]) -> None:
         """
         Serialize RDF XML.
         :param outfile: output file
@@ -806,7 +859,7 @@ class Document(Identified):
             out.write(rdf)
             out.flush()
 
-    def update_graph(self):
+    def update_graph(self) -> None:
         """
         Update the RDF triples representation of data.
         :return:
@@ -821,7 +874,7 @@ class Document(Identified):
             for s, p, o in self.graph:
                 self.logger.debug('Graph contains: %r', (s, p, o))
 
-    def validate(self):
+    def validate(self) -> str:
         """
         Run validation on this Document via the validation tool (locally or online, depending on configuration)
 
@@ -838,7 +891,7 @@ class Document(Identified):
             result = ' '.join([result, errors])
         return result
 
-    def size(self):
+    def size(self) -> int:
         """
         Get the total number of objects in the Document,
         including SBOL core object and custom annotation objects.
@@ -847,7 +900,7 @@ class Document(Identified):
         """
         return len(self.SBOLObjects)
 
-    def __len__(self):
+    def __len__(self) -> int:
         """
         Get the total number of objects in the Document,
         including SBOL core object and custom annotation objects.
@@ -858,7 +911,7 @@ class Document(Identified):
         """
         return self.size()
 
-    def __bool__(self):
+    def __bool__(self) -> bool:
         # Ignore list semantics for boolean conversion.
         # A document is True if it exists.
         return True
@@ -880,14 +933,14 @@ class Document(Identified):
     #     return self
     #
 
-    def __iter__(self):
+    def __iter__(self) -> Self:
         self.current_obj = 0
         self.owned_objects_list = []
         for obj in self.SBOLObjects.values():
             self.owned_objects_list.append(obj)
         return self
 
-    def __next__(self):
+    def __next__(self) -> SBOLObject:
         if self.current_obj > len(self.owned_objects_list)-1:
             raise StopIteration
         else:
@@ -895,11 +948,11 @@ class Document(Identified):
             self.current_obj += 1
             return ret
 
-    def cacheObjectsDocument(self):
+    def cacheObjectsDocument(self) -> Never:
         # TODO docstring
         raise NotImplementedError("Not yet implemented")
 
-    def referenceNamespace(self, uri):
+    def referenceNamespace(self, uri: str) -> str:
         """Replaces the namespace with a reference
         and removes the default namespace, shortening the URI.
         :param uri:
@@ -916,7 +969,7 @@ class Document(Identified):
                 uri.replace(ns, abbrev)
                 return uri
 
-    def summary(self):
+    def summary(self) -> str:
         """
         Produce a string representation of the Document.
 
@@ -943,7 +996,7 @@ class Document(Identified):
 
     # TODO Port iterator, which loops over top-level items of Document
 
-    def find(self, uri):
+    def find(self, uri: str) -> SBOLObject | None:
         """
         Search recursively for an SBOLObject in this Document
         that matches the uri.
@@ -958,10 +1011,10 @@ class Document(Identified):
                 return match
         return None
 
-    def getTypeURI(self):
+    def getTypeURI(self) -> URIRef:
         return URIRef(SBOL_DOCUMENT)
 
-    def getTopLevel(self, uri):
+    def getTopLevel(self, uri: str) -> TopLevel:
         # Ensure it's a URI Ref
         uri = rdflib.URIRef(uri)
         if uri not in self.SBOLObjects:
@@ -977,7 +1030,12 @@ class Document(Identified):
         msg = msg.format(uri)
         raise SBOLError(SBOLErrorCode.SBOL_ERROR_INVALID_ARGUMENT, msg)
 
-    def copy(self, target_namespace=None, target_doc=None, version=None):
+    def copy(  # pyright: ignore[reportIncompatibleMethodOverride]
+        self,
+        target_namespace: str | None = None,
+        target_doc: Document | None = None,
+        version: str | None = None,
+    ) -> Self:
         # This enables the user to use the pattern doc2 = doc.copy() to clone a Document.
         # SWIG pySBOL assumes the user does NOT want to increment the Document's version
         # when creating a clone. (Whether or not these are the right semantics, that's
@@ -987,7 +1045,7 @@ class Document(Identified):
             version = self.version
         return super().copy(target_doc, target_namespace, version)
 
-    def exportToFormat(self, language: str, output_path: str):
+    def exportToFormat(self, language: str, output_path: str) -> None:
         # Copy the global config options. Shallow copy is ok because values
         # are either bool or str.
         options = config.options.copy()
@@ -1009,12 +1067,12 @@ class Document(Identified):
         with open(output_path, 'w') as fp:
             fp.write(response['result'])
 
-    def convert(self, language, output_path):
+    def convert(self, language: str, output_path: str | PathLike[str]) -> None:
         warnings.warn('Document.convert is now Document.exportToFormat',
                       DeprecationWarning)
         self.exportToFormat(language, output_path)
 
-    def importFromFormat(self, input_path: str, overwrite=False):
+    def importFromFormat(self, input_path: str, overwrite: bool = False) -> None:
         """Import the specified file into this document.
         """
         # The C++ version of this function takes a language argument
@@ -1112,7 +1170,7 @@ def _make_validation_request(options: Mapping[str, Union[bool, str]]):
     return dict(options=request_options)
 
 
-def validate(doc: Document, options: Mapping[str, Any]):
+def validate(doc: Document, options: Mapping[str, Any]) -> dict[str, Any]:
     """
     :rtype: Dict[str, Any]
     """
@@ -1148,7 +1206,7 @@ def validate(doc: Document, options: Mapping[str, Any]):
             raise SBOLError(SBOLErrorCode.SBOL_ERROR_BAD_HTTP_REQUEST, msg)
 
 
-igem_assembly_scars = '''<?xml version="1.0" encoding="utf-8"?>
+igem_assembly_scars: str = '''<?xml version="1.0" encoding="utf-8"?>
 <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/"
 xmlns:dcterms="http://purl.org/dc/terms/"
 xmlns:gbconv="http://sbols.org/genBankConversion#"
@@ -1286,7 +1344,7 @@ xmlns:xsd="http://www.w3.org/2001/XMLSchema#dateTime/">
 </rdf:RDF>'''
 
 
-def IGEM_STANDARD_ASSEMBLY(parts_list):
+def IGEM_STANDARD_ASSEMBLY(parts_list: list[ComponentDefinition]) -> list[ComponentDefinition]:
     if not all(type(part) is ComponentDefinition for part in parts_list):
         raise TypeError()
     doc = parts_list[0].doc
