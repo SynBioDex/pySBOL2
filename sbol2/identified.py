@@ -222,17 +222,20 @@ class Identified(SBOLObject):
                     values = new_obj.properties[reference_property._rdf_type]
                     new_values = []
                     for uri in values:
-                        if target_namespace in uri:
-
-                            referenced_object = self.doc.find(uri)
-                            if referenced_object is None:
-                                # This is a reference outside the document
-                                # so retain the reference.
-                                new_values.append(uri)
-                                continue
-                            new_uri = replace_namespace(uri, target_namespace,
-                                                        referenced_object.getTypeURI())
-                            new_values.append(new_uri)
+                        if target_namespace not in uri:
+                            # The referenced object is in another namespace, so
+                            # its URI does not change. Retain the reference.
+                            new_values.append(uri)
+                            continue
+                        referenced_object = self.doc.find(uri)
+                        if referenced_object is None:
+                            # This is a reference outside the document
+                            # so retain the reference.
+                            new_values.append(uri)
+                            continue
+                        new_uri = replace_namespace(uri, target_namespace,
+                                                    referenced_object.getTypeURI())
+                        new_values.append(new_uri)
                     new_obj.properties[reference_property._rdf_type] = new_values
 
         # Set the new object's version according to the user specified parameter. If

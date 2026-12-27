@@ -340,6 +340,40 @@ class TestCopy(unittest.TestCase):
         self.assertIsNotNone(child_copy.definition)
         self.assertEqual('http://synbict.org/child/1', child_copy.definition)
 
+    def test_copy_keeps_references_to_other_namespaces(self):
+        # A design in one namespace uses a part from another namespace. Both are
+        # in the document. Only the design is copied into the new namespace, and
+        # it must still refer to the part.
+        # See https://github.com/SynBioDex/pySBOL2/issues/413
+        for typed_uris in (True, False):
+            with self.subTest(typed_uris=typed_uris):
+                sbol2.Config.setOption(sbol2.ConfigOptions.SBOL_COMPLIANT_URIS, True)
+                sbol2.Config.setOption(sbol2.ConfigOptions.SBOL_TYPED_URIS, typed_uris)
+                doc = sbol2.Document()
+                sbol2.setHomespace('http://parts.example.org')
+                part = doc.componentDefinitions.create('part')
+                part_seq = doc.sequences.create('part_seq')
+                sbol2.setHomespace('http://lab.example.org')
+                design_seq = doc.sequences.create('design_seq')
+                design = doc.componentDefinitions.create('design')
+                design.sequences = [part_seq.identity, design_seq.identity]
+                component = design.components.create('part_usage')
+                component.definition = part.identity
+
+                sbol2.setHomespace('http://new.example.org')
+                target_doc = sbol2.Document()
+                doc.copy('http://lab.example.org', target_doc)
+
+                new_design_uri = design.identity.replace('lab.example.org',
+                                                         'new.example.org')
+                new_seq_uri = design_seq.identity.replace('lab.example.org',
+                                                          'new.example.org')
+                design_copy = target_doc.getComponentDefinition(new_design_uri)
+                self.assertEqual([part_seq.identity, new_seq_uri],
+                                 list(design_copy.sequences))
+                self.assertEqual(part.identity, design_copy.components[0].definition)
+                self.assertIsNotNone(target_doc.find(part.identity))
+
 
 if __name__ == '__main__':
     unittest.main()

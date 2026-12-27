@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Pypy-3.11 automatic build failure with package lxml
   [456](https://github.com/SynBioDex/pySBOL2/issues/456)
+- Copying into a new namespace dropped references to objects in other namespaces
+  [413](https://github.com/SynBioDex/pySBOL2/issues/413)
 
 ## [1.4.1] - 2022-04-14
 
